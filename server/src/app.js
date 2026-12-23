@@ -1,0 +1,42 @@
+import express from 'express';
+import { createLoginLimiter } from './auth/loginLimiter.js';
+import { createAuthRouter } from './routes/auth.js';
+import { healthRouter } from './routes/health.js';
+
+// Builds the app but does not start listening, so tests can use it too.
+export function createApp({ config, pool, loginLimiter = createLoginLimiter() }) {
+  const app = express();
+  app.disable('x-powered-by');
+  // With 0, req.ip is the real connection address and X-Forwarded-For is
+  // ignored. With 1, we believe only what our one proxy added to that header.
+  app.set('trust proxy', config.trustProxy);
+
+  app.use(express.json({ limit: '10kb' }));
+  app.use('/api/health', healthRouter);
+  app.use('/api/auth', createAuthRouter({ pool, jwtSecret: config.jwtSecret, loginLimiter }));
+
+  app.use((req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+  app.use(handleError);
+  return app;
+}
+
+// Express knows this is the error handler because it has four parameters.
+function handleError(err, req, res, next) {
+  if (res.headersSent) return next(err);
+
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large' });
+  }
+  // Other mistakes by the client, such as an unknown text encoding.
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: 'Bad request' });
+  }
+  // Details go to our log only, never to the visitor.
+  console.error(err.stack);
+  res.status(500).json({ error: 'Something went wrong' });
+}
