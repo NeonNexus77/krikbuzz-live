@@ -18,6 +18,11 @@ export function loadConfig(env = process.env) {
     throw new Error('JWT_SECRET must be at least 32 characters');
   }
 
+  const ballIntervalMs = readNumber(env, 'BALL_INTERVAL_MS', 2500);
+  if (ballIntervalMs === 0) {
+    throw new Error('BALL_INTERVAL_MS must be more than 0');
+  }
+
   return {
     databaseUrl: env.DATABASE_URL,
     databaseSsl: readSsl(env),
@@ -26,6 +31,7 @@ export function loadConfig(env = process.env) {
     trustProxy: readNumber(env, 'TRUST_PROXY', 0),
     adminEmail: env.ADMIN_EMAIL || '',
     adminPassword: env.ADMIN_PASSWORD || '',
+    ballIntervalMs,
   };
 }
 

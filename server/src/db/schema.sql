@@ -16,3 +16,63 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
 -- security with no rules blocks that. Our server owns the table, so it is
 -- not affected.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+
+-- The matches section must stay above the other match tables. Changing this
+-- table first makes a starting server wait until the old server (still bowling
+-- during a deploy) has finished its ball, instead of the two blocking each other.
+CREATE TABLE IF NOT EXISTS matches (
+  id        TEXT PRIMARY KEY,
+  round     INTEGER NOT NULL,           -- the game being played
+  innings   INTEGER NOT NULL,           -- 1 or 2
+  position  INTEGER NOT NULL,           -- balls already bowled in this innings
+  last_seq  INTEGER NOT NULL            -- goes up by 1 per ball, never restarts
+);
+ALTER TABLE matches ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS games (
+  match_id TEXT NOT NULL,
+  round    INTEGER NOT NULL,
+  team1    TEXT NOT NULL,               -- bats first
+  team2    TEXT NOT NULL,
+  status   TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('live', 'finished')),
+  result   TEXT,
+  scores   JSONB,                       -- final score of each innings
+  PRIMARY KEY (match_id, round)
+);
+ALTER TABLE games ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS balls (
+  match_id     TEXT NOT NULL,
+  seq          INTEGER NOT NULL,
+  round        INTEGER NOT NULL,
+  innings      INTEGER NOT NULL,
+  over_number  INTEGER NOT NULL,        -- "over" is a reserved word in SQL
+  ball_number  INTEGER NOT NULL,
+  batting_team TEXT NOT NULL,
+  bowling_team TEXT NOT NULL,
+  batter       TEXT NOT NULL,
+  non_striker  TEXT NOT NULL,
+  bowler       TEXT NOT NULL,
+  batter_runs  INTEGER NOT NULL,
+  extras       INTEGER NOT NULL,
+  extra_type   TEXT CHECK (extra_type IN ('wide', 'noball', 'bye', 'legbye')),
+  runs         INTEGER NOT NULL,
+  wicket       JSONB,
+  legal        BOOLEAN NOT NULL,
+  commentary   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, seq)           -- also the index for reading by seq
+);
+CREATE INDEX IF NOT EXISTS balls_round_idx ON balls (match_id, round, seq);
+ALTER TABLE balls ENABLE ROW LEVEL SECURITY;
+
+-- SECRET: these balls have not happened yet and fans predict them. Nothing may
+-- send or log this column; only the simulator reads it.
+CREATE TABLE IF NOT EXISTS prepared_innings (
+  match_id TEXT NOT NULL,
+  round    INTEGER NOT NULL,
+  innings  INTEGER NOT NULL,
+  balls    JSONB NOT NULL,
+  PRIMARY KEY (match_id, round, innings)
+);
+ALTER TABLE prepared_innings ENABLE ROW LEVEL SECURITY;

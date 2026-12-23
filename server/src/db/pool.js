@@ -7,6 +7,8 @@ export function createPool({ databaseUrl, databaseSsl }) {
     ssl: databaseSsl,
     max: 10,
     connectionTimeoutMillis: 5000,
+    // A query on a silently dead connection must fail, not hang for ever.
+    query_timeout: 15_000,
   });
   // Without this listener, a dropped idle connection would crash the server.
   pool.on('error', (err) => console.error('Database connection error:', err.message));

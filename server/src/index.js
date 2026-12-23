@@ -3,6 +3,8 @@ import { ensureAdmin } from './auth/admin.js';
 import { loadConfig } from './config.js';
 import { applySchema } from './db/applySchema.js';
 import { createPool } from './db/pool.js';
+import { createEngine } from './sim/engine.js';
+import { createLoop } from './sim/loop.js';
 
 async function main() {
   const config = loadConfig();
@@ -10,20 +12,30 @@ async function main() {
   await applySchema(pool);
   await ensureAdmin(pool, config);
 
-  const app = createApp({ config, pool });
+  const engine = createEngine({ pool });
+  await engine.setUp(); // on an empty database, this creates the past games
+  const loop = createLoop({ engine, config, intervalMs: config.ballIntervalMs });
+
+  const app = createApp({ config, pool, engine });
   const server = app.listen(config.port, (err) => {
     if (err) fail(err); // for example, the port is already in use
-    else console.log(`Server listening on port ${server.address().port}`);
+    else {
+      console.log(`Server listening on port ${server.address().port}`);
+      loop.start();
+    }
   });
 
   // Render sends SIGTERM before stopping the server (Ctrl+C sends SIGINT).
-  // Finish the requests in progress, then close the database connections.
+  // Stop bowling, finish the requests in progress, then close the database
+  // connections.
   let stopping = false;
   function shutDown() {
     if (stopping) return;
     stopping = true;
     console.log('Shutting down');
+    const loopStopped = loop.stop(); // frees the lock for the next server
     server.close(async () => {
+      await loopStopped;
       await pool.end();
       process.exit(0);
     });

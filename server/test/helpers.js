@@ -20,6 +20,9 @@ export async function openTestDatabase() {
   }
   await applySchema(pool);
   await pool.query('DELETE FROM users');
+  for (const table of ['matches', 'games', 'balls', 'prepared_innings']) {
+    await pool.query(`DELETE FROM ${table}`);
+  }
   return pool;
 }
 

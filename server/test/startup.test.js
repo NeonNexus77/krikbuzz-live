@@ -21,6 +21,7 @@ describe('config', () => {
     assert.equal(config.databaseSsl, false);
     assert.equal(config.trustProxy, 0);
     assert.equal(config.port, 3000);
+    assert.equal(config.ballIntervalMs, 2500);
   });
 
   it('always checks the certificate when SSL is on', () => {
@@ -33,6 +34,7 @@ describe('config', () => {
     const url = `${base.DATABASE_URL}?sslmode=no-verify`;
     assert.throws(() => loadConfig({ ...base, DATABASE_URL: url }), /ssl/);
     assert.throws(() => loadConfig({ ...base, TRUST_PROXY: 'true' }), /TRUST_PROXY/);
+    assert.throws(() => loadConfig({ ...base, BALL_INTERVAL_MS: '0' }), /BALL_INTERVAL_MS/);
   });
 });
 

@@ -2,9 +2,16 @@ import express from 'express';
 import { createLoginLimiter } from './auth/loginLimiter.js';
 import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
+import { createMatchesRouter } from './routes/matches.js';
+import { createEngine } from './sim/engine.js';
 
 // Builds the app but does not start listening, so tests can use it too.
-export function createApp({ config, pool, loginLimiter = createLoginLimiter() }) {
+export function createApp({
+  config,
+  pool,
+  loginLimiter = createLoginLimiter(),
+  engine = createEngine({ pool }),
+}) {
   const app = express();
   app.disable('x-powered-by');
   // With 0, req.ip is the real connection address and X-Forwarded-For is
@@ -14,6 +21,8 @@ export function createApp({ config, pool, loginLimiter = createLoginLimiter() })
   app.use(express.json({ limit: '10kb' }));
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret: config.jwtSecret, loginLimiter }));
+
+  app.use('/api/matches', createMatchesRouter({ pool, jwtSecret: config.jwtSecret, engine }));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
