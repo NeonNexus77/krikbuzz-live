@@ -1,16 +1,19 @@
 import express from 'express';
 import { createLoginLimiter } from './auth/loginLimiter.js';
+import { createRecentBalls } from './live/recentBalls.js';
 import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { createMatchesRouter } from './routes/matches.js';
 import { createEngine } from './sim/engine.js';
 
 // Builds the app but does not start listening, so tests can use it too.
+// Call recent.start() before serving matches.
 export function createApp({
   config,
   pool,
   loginLimiter = createLoginLimiter(),
   engine = createEngine({ pool }),
+  recent = createRecentBalls({ pool, engine }),
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -22,7 +25,7 @@ export function createApp({
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret: config.jwtSecret, loginLimiter }));
 
-  app.use('/api/matches', createMatchesRouter({ pool, jwtSecret: config.jwtSecret, engine }));
+  app.use('/api/matches', createMatchesRouter({ pool, jwtSecret: config.jwtSecret, engine, recent }));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });

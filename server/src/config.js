@@ -23,6 +23,8 @@ export function loadConfig(env = process.env) {
     throw new Error('BALL_INTERVAL_MS must be more than 0');
   }
 
+  const maxWsConnections = readNumber(env, 'MAX_WS_CONNECTIONS', 2000);
+
   return {
     databaseUrl: env.DATABASE_URL,
     databaseSsl: readSsl(env),
@@ -32,6 +34,7 @@ export function loadConfig(env = process.env) {
     adminEmail: env.ADMIN_EMAIL || '',
     adminPassword: env.ADMIN_PASSWORD || '',
     ballIntervalMs,
+    maxWsConnections,
   };
 }
 

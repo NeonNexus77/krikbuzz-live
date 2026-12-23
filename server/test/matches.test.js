@@ -19,6 +19,7 @@ describe('matches API', () => {
   before(async () => {
     app = await startTestApp();
     await createEngine({ pool: app.pool, random: seededRandom(11) }).setUp();
+    await app.recent.start();
     const insert = `INSERT INTO users (email, password_hash, name, role)
                     VALUES ($1, 'x', 'x', $2) RETURNING id`;
     const bearer = async (email, role) => {

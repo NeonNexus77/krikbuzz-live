@@ -47,11 +47,26 @@ export async function ballsOfRound(db, matchId, round, { since = 0, upTo = null 
   return rows.map(rowToBall);
 }
 
-// Every stored ball after "since", across games.
-export async function ballsAfter(db, matchId, since) {
+// Every stored ball after "since", across games. "upTo" and "limit" let a long
+// replay stop at a known ball and read one page at a time.
+export async function ballsAfter(db, matchId, since, { upTo = null, limit = null } = {}) {
   const { rows } = await db.query(
-    'SELECT * FROM balls WHERE match_id = $1 AND seq > $2::bigint ORDER BY seq',
-    [matchId, since],
+    `SELECT * FROM balls
+     WHERE match_id = $1 AND seq > $2::bigint AND ($3::bigint IS NULL OR seq <= $3)
+     ORDER BY seq LIMIT $4`, // LIMIT NULL means no limit
+    [matchId, since, upTo, limit],
+  );
+  return rows.map(rowToBall);
+}
+
+// The previous and current game. One query, so a ball bowled meanwhile cannot
+// leave a hole between the two.
+export async function recentGamesBalls(db, matchId) {
+  const { rows } = await db.query(
+    `SELECT * FROM balls
+     WHERE match_id = $1 AND round >= (SELECT round FROM matches WHERE id = $1) - 1
+     ORDER BY seq`,
+    [matchId],
   );
   return rows.map(rowToBall);
 }

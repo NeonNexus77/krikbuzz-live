@@ -3,8 +3,10 @@ import { ensureAdmin } from './auth/admin.js';
 import { loadConfig } from './config.js';
 import { applySchema } from './db/applySchema.js';
 import { createPool } from './db/pool.js';
+import { createRecentBalls } from './live/recentBalls.js';
 import { createEngine } from './sim/engine.js';
 import { createLoop } from './sim/loop.js';
+import { createLiveServer } from './ws/liveServer.js';
 
 async function main() {
   const config = loadConfig();
@@ -15,8 +17,11 @@ async function main() {
   const engine = createEngine({ pool });
   await engine.setUp(); // on an empty database, this creates the past games
   const loop = createLoop({ engine, config, intervalMs: config.ballIntervalMs });
+  const recent = createRecentBalls({ pool, engine });
+  await recent.start(); // load the recent balls before serving anyone
 
-  const app = createApp({ config, pool, engine });
+  const app = createApp({ config, pool, engine, recent });
+  const live = createLiveServer({ pool, recent, maxConnections: config.maxWsConnections });
   const server = app.listen(config.port, (err) => {
     if (err) fail(err); // for example, the port is already in use
     else {
@@ -24,18 +29,21 @@ async function main() {
       loop.start();
     }
   });
+  live.attach(server);
 
   // Render sends SIGTERM before stopping the server (Ctrl+C sends SIGINT).
-  // Stop bowling, finish the requests in progress, then close the database
-  // connections.
+  // Stop bowling, close the WebSockets, finish the requests in progress, then
+  // close the database connections.
   let stopping = false;
   function shutDown() {
     if (stopping) return;
     stopping = true;
     console.log('Shutting down');
     const loopStopped = loop.stop(); // frees the lock for the next server
+    const recentStopped = recent.stop();
+    live.close(); // clients reconnect to the next server
     server.close(async () => {
-      await loopStopped;
+      await Promise.all([loopStopped, recentStopped]);
       await pool.end();
       process.exit(0);
     });

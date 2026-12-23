@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
 import { loadConfig } from '../src/config.js';
 import { JWT_SECRET, openTestDatabase } from './helpers.js';
 
@@ -22,6 +23,7 @@ describe('config', () => {
     assert.equal(config.trustProxy, 0);
     assert.equal(config.port, 3000);
     assert.equal(config.ballIntervalMs, 2500);
+    assert.equal(config.maxWsConnections, 2000);
   });
 
   it('always checks the certificate when SSL is on', () => {
@@ -79,5 +81,29 @@ describe('server process', () => {
     const [code] = await once(server.child, 'close');
     assert.equal(code, 0);
     assert.match(server.output(), /Shutting down/);
+  });
+
+  it('closes open WebSockets with 1012 and still exits quickly', { timeout: 15_000 }, async () => {
+    const env = { DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET, PORT: '0' };
+    const server = startServer(env);
+    let port;
+    while (!port) {
+      await once(server.child.stdout, 'data');
+      port = /listening on port (\d+)/.exec(server.output())?.[1];
+    }
+    const url = `ws://127.0.0.1:${port}/ws?matchId=demo`;
+    const polite = new WebSocket(url);
+    const silent = new WebSocket(url);
+    await Promise.all([once(polite, 'open'), once(silent, 'open')]);
+    silent.pause(); // never answers the close
+
+    const closed = once(polite, 'close');
+    const started = Date.now();
+    server.child.kill('SIGTERM');
+    const [[closeCode], [exitCode]] = await Promise.all([closed, once(server.child, 'close')]);
+    silent.terminate();
+    assert.equal(closeCode, 1012);
+    assert.equal(exitCode, 0);
+    assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
   });
 });

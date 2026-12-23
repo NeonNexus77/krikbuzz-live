@@ -1,6 +1,8 @@
 import { createApp } from '../src/app.js';
 import { applySchema } from '../src/db/applySchema.js';
 import { createPool } from '../src/db/pool.js';
+import { createRecentBalls } from '../src/live/recentBalls.js';
+import { createEngine } from '../src/sim/engine.js';
 
 export const JWT_SECRET = 'test-secret-that-is-longer-than-32-characters';
 
@@ -43,6 +45,8 @@ export async function listen(app) {
   }
 
   return {
+    server,
+    baseUrl,
     request,
     post: (path, body, headers) => request('POST', path, { body, headers }),
     close: () => new Promise((resolve) => server.close(resolve)),
@@ -53,11 +57,17 @@ export async function listen(app) {
 export async function startTestApp({ trustProxy = 0, loginLimiter } = {}) {
   const pool = await openTestDatabase();
   const config = { jwtSecret: JWT_SECRET, trustProxy };
-  const server = await listen(createApp({ config, pool, loginLimiter }));
+  const engine = createEngine({ pool });
+  // Not started here, because most tests need no matches. Those that do create
+  // the matches first and then call recent.start().
+  const recent = createRecentBalls({ pool, engine });
+  const server = await listen(createApp({ config, pool, loginLimiter, engine, recent }));
   return {
     ...server,
     pool,
+    recent,
     async close() {
+      await recent.stop();
       await server.close();
       await pool.end();
     },
