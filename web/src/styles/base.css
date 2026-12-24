@@ -49,9 +49,18 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* A column as tall as the screen, so that a part of it can take what is left. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 header,
 main,
 body > #root > .notice {
+  width: 100%;
   max-width: 720px;
   margin-inline: auto;
   padding-inline: 12px;

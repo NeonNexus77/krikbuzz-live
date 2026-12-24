@@ -17,7 +17,8 @@ export function Connection({ status }) {
 
 // The score at the top of the live match. Everything is calculated from the
 // balls with the server's own code, so it can never disagree with the feed.
-export default function Scoreboard({ balls, teams, status }) {
+// "compact" leaves only the top part, to make room for the tab.
+export default function Scoreboard({ balls, teams, status, compact }) {
   const card = matchScorecard(balls);
   const now = card.innings.at(-1);
   const last = balls.at(-1);
@@ -26,7 +27,7 @@ export default function Scoreboard({ balls, teams, status }) {
 
   return (
     <>
-      <section className="board board-top" aria-label="Score">
+      <section className={compact ? 'board board-top alone' : 'board board-top'} aria-label="Score">
         {flash && <span key={last.seq} className={`flash ${flash}`} />}
         <div className="board-row">
           <p className="team">{now?.battingTeam ?? teams[0]}</p>
@@ -56,7 +57,7 @@ export default function Scoreboard({ balls, teams, status }) {
         </div>
         <p className="state-line">{stateLine(card, teams)}</p>
       </section>
-      <section className="board board-more" aria-label="At the crease">
+      <section className={compact ? 'board board-more tucked' : 'board board-more'} aria-label="At the crease">
         {now ? <Crease balls={balls} card={now} /> : <p>Waiting for the first ball.</p>}
         <ThisOver balls={balls} />
       </section>

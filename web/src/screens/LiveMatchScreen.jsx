@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import Scoreboard from '../board/Scoreboard.jsx';
 import { ErrorBox, Loading } from '../parts/States.jsx';
 import AskTab from '../tabs/AskTab.jsx';
@@ -10,6 +11,13 @@ import Tabs from '../tabs/Tabs.jsx';
 export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
   const { state, status, reconnects, news } = live;
 
+  // A new tab starts at the top: the old scroll position means nothing in it.
+  const shownTab = useRef(tab);
+  useLayoutEffect(() => {
+    if (shownTab.current !== tab) scrollTo(0, 0);
+    shownTab.current = tab;
+  }, [tab]);
+
   return (
     <>
       <h1 className="hidden" tabIndex="-1">
@@ -19,7 +27,7 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
       {!state && status !== 'error' && <Loading rows={6} />}
       {state && (
         <>
-          <Scoreboard balls={state.balls} teams={state.teams} status={status} />
+          <Scoreboard balls={state.balls} teams={state.teams} status={status} compact={tab !== 'live'} />
           <p className="quiet simulated">A simulated match between invented teams.</p>
           <Tabs current={tab} />
           <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>

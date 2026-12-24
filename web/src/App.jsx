@@ -52,7 +52,7 @@ export default function App() {
           {auth.notice}
         </p>
       )}
-      <main ref={main} className={route.screen === 'live' ? 'with-tabs' : ''}>
+      <main ref={main} className={mainClass(route)}>
         {route.screen === 'finished' && <FinishedMatchScreen key={route.id} id={route.id} />}
         {route.screen === 'missing' && <NotFound />}
         {(route.screen === 'matches' || route.screen === 'live') && (
@@ -62,6 +62,12 @@ export default function App() {
       <LoginDialog auth={auth} />
     </>
   );
+}
+
+// "fill" makes the chat take exactly the height that is left on a phone.
+function mainClass({ screen, tab }) {
+  if (screen !== 'live') return '';
+  return tab === 'chat' ? 'with-tabs fill' : 'with-tabs';
 }
 
 // The two screens that follow the live match share one connection.

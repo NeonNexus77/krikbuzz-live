@@ -64,6 +64,14 @@ function Messages({ messages, waiting, userId }) {
     lastTyped.current = Math.max(typed ?? 0, lastTyped.current ?? 0);
   }, [typed]);
 
+  // The list changes height with the keyboard or a new notice. A reader at the
+  // end stays at the end.
+  useEffect(() => {
+    const watch = new ResizeObserver(() => atEnd.current && toEnd());
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+
   function onScroll() {
     const { scrollHeight, scrollTop, clientHeight } = box.current;
     atEnd.current = scrollHeight - scrollTop - clientHeight < 40;
