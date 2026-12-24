@@ -35,6 +35,7 @@ export function loadConfig(env = process.env) {
     adminPassword: env.ADMIN_PASSWORD || '',
     ballIntervalMs,
     maxWsConnections,
+    geminiApiKey: (env.GEMINI_API_KEY || '').trim(), // blank means no AI
   };
 }
 

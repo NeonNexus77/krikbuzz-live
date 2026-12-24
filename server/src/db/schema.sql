@@ -97,3 +97,17 @@ CREATE TABLE IF NOT EXISTS predictions (
 CREATE INDEX IF NOT EXISTS predictions_over_idx
   ON predictions (match_id, round, innings, over_number);
 ALTER TABLE predictions ENABLE ROW LEVEL SECURITY;
+
+-- Live chat. This section must stay last: a starting server then locks this
+-- table after users, the same order in which saving a message locks them (see
+-- chatStore.js), so the two cannot block each other.
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  match_id   TEXT NOT NULL,
+  user_id    INTEGER NOT NULL REFERENCES users (id),
+  text       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- For reading the newest messages and finding the old ones.
+CREATE INDEX IF NOT EXISTS chat_messages_match_idx ON chat_messages (match_id, id);
+ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;

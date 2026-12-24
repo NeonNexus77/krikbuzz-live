@@ -29,6 +29,7 @@ export function createLiveServer({
   const options = { pool, recent, pageSize, maxBuffered, pageTimeoutMs, withSlot };
   let waiting = 0; // connections being checked, they count towards the limit
   let closing = false;
+  let welcome = () => null; // an extra message for a client that has just joined
   let score = { seq: -1, text: null };
 
   // The score is worked out and turned into text once per ball, not per client.
@@ -126,6 +127,8 @@ export function createLiveServer({
       } else if (await replayDemo(client, options)) {
         const text = scoreText();
         if (text) send(ws, text, maxBuffered);
+        const extra = welcome();
+        if (extra) send(ws, JSON.stringify(extra), maxBuffered);
         liveClients.add(client);
       }
     } catch (err) {
@@ -142,6 +145,7 @@ export function createLiveServer({
 
   return {
     broadcast,
+    welcomeWith: (getMessage) => (welcome = getMessage),
     attach(server) {
       server.on('upgrade', (req, socket, head) => {
         handleUpgrade(req, socket, head).catch((err) => {

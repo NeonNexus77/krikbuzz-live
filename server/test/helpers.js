@@ -22,6 +22,7 @@ export async function openTestDatabase() {
   }
   await applySchema(pool);
   await pool.query('DELETE FROM predictions'); // first: each one belongs to a user
+  await pool.query('DELETE FROM chat_messages'); // these too
   await pool.query('DELETE FROM users');
   for (const table of ['matches', 'games', 'balls', 'prepared_innings']) {
     await pool.query(`DELETE FROM ${table}`);

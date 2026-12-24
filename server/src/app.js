@@ -1,8 +1,12 @@
 import express from 'express';
 import { createLoginLimiter } from './auth/loginLimiter.js';
+import { createChatLimiter } from './chat/chatLimiter.js';
+import { createChatRoom } from './chat/chatRoom.js';
 import { createLeaderboard } from './live/leaderboardCache.js';
 import { createRecentBalls } from './live/recentBalls.js';
+import { createGemma } from './moderation/gemma.js';
 import { createAuthRouter } from './routes/auth.js';
+import { createChatRouter } from './routes/chat.js';
 import { healthRouter } from './routes/health.js';
 import { createMatchesRouter } from './routes/matches.js';
 import { createPredictionsRouter } from './routes/predictions.js';
@@ -17,11 +21,15 @@ export function createApp({
   engine = createEngine({ pool }),
   recent = createRecentBalls({ pool, engine }),
   leaderboard = createLeaderboard({ pool, recent }),
+  chat = createChatRoom({ pool }),
+  chatLimiter = createChatLimiter(),
+  askAI = createGemma({ apiKey: config.geminiApiKey }),
 }) {
   const app = express();
   app.disable('x-powered-by');
   // With 0, req.ip is the real connection address and X-Forwarded-For is
-  // ignored. With 1, we believe only what our one proxy added to that header.
+  // ignored. With 3, we believe only what the 3 proxies in front of us on Render
+  // added to that header, so a visitor cannot fake their address.
   app.set('trust proxy', config.trustProxy);
 
   app.use(express.json({ limit: '10kb' }));
@@ -32,6 +40,11 @@ export function createApp({
   app.use(
     '/api/matches',
     createPredictionsRouter({ pool, jwtSecret: config.jwtSecret, recent, leaderboard }),
+  );
+
+  app.use(
+    '/api/matches',
+    createChatRouter({ pool, jwtSecret: config.jwtSecret, recent, chat, chatLimiter, askAI }),
   );
 
   app.use((req, res) => {

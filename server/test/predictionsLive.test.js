@@ -14,12 +14,12 @@ describe('live prediction messages', () => {
   let round;
 
   // Wired up as in index.js: the updates listen after the live server.
-  async function start() {
+  async function start({ withUpdates = true } = {}) {
     ctx = await startLive({ pollMs: 50 });
     round = await scriptGame(ctx.pool);
     const { pool, recent, live } = ctx;
     const leaderboard = createLeaderboard({ pool, recent });
-    updates = createPredictionUpdates({ pool, recent, live, leaderboard });
+    if (withUpdates) updates = createPredictionUpdates({ pool, recent, live, leaderboard });
     const { rows } = await pool.query(
       `INSERT INTO users (email, password_hash, name)
        VALUES ('a@example.com', 'x', 'Ann'), ('b@example.com', 'x', 'Bob') RETURNING id`,
@@ -111,6 +111,84 @@ describe('live prediction messages', () => {
     await ctx.bowl(8);
     await until(() => count(client, 'over_result') === 6);
     assert.equal(scores().at(-1).nextOver, null);
+  });
+
+  // What a fan who connects now is sent, up to the first message after joining.
+  async function joinNow() {
+    const client = await ctx.watch(`matchId=demo&since=${ctx.recent.lastSeq() - 1}`);
+    ctx.live.broadcast({ type: 'marker' });
+    await until(() => count(client, 'marker') === 1);
+    return client.messages.slice(0, -1);
+  }
+  const totalsIn = (messages) => messages.filter((m) => m.type === 'predictions');
+
+  it('tells a fan who connects mid-over its totals, after the replay and score', async () => {
+    await start();
+    // Over 1 has not started: its picks are still secret.
+    assert.deepEqual(totalsIn(await joinNow()), []);
+    await ctx.bowl(3);
+    await updates.settled();
+    const messages = await joinNow();
+    assert.deepEqual(types(messages), ['ball', 'score', 'predictions']);
+    assert.deepEqual(messages.at(-1), {
+      type: 'predictions',
+      round,
+      innings: 1,
+      over: 1,
+      totals: { '0-5': 0, '6-10': 1, '11+': 1 },
+    });
+    // A finished game gets none.
+    const finished = await ctx.watch('matchId=demo-1');
+    await until(() => count(finished, 'score') === 1);
+    assert.deepEqual(totalsIn(finished.messages), []);
+    await ctx.bowl(4); // the over ends
+    await updates.settled();
+    assert.deepEqual(totalsIn(await joinNow()), []);
+    // The next over: only its own totals, from its first ball.
+    await ctx.bowl(1);
+    await updates.settled();
+    const next = totalsIn(await joinNow());
+    assert.deepEqual(next.map((m) => [m.over, m.totals['6-10']]), [[2, 0]]);
+  });
+
+  it('loads the totals of an over that had begun before the server started', async () => {
+    await start({ withUpdates: false });
+    await ctx.bowl(2);
+    const { pool, recent, live } = ctx;
+    const leaderboard = createLeaderboard({ pool, recent });
+    updates = createPredictionUpdates({ pool, recent, live, leaderboard });
+    await updates.settled();
+    const [message] = totalsIn(await joinNow());
+    assert.deepEqual([message.over, message.totals['11+']], [1, 1]);
+  });
+
+  it('loads nothing when the server starts between overs', async () => {
+    await start({ withUpdates: false });
+    await ctx.bowl(7); // exactly over 1
+    const { pool, recent, live } = ctx;
+    const query = mock.method(pool, 'query');
+    const leaderboard = createLeaderboard({ pool, recent });
+    updates = createPredictionUpdates({ pool, recent, live, leaderboard });
+    await updates.settled();
+    assert.equal(query.mock.calls.filter((c) => /FROM predictions/.test(c.arguments[0])).length, 0);
+    query.mock.restore();
+    assert.deepEqual(totalsIn(await joinNow()), []);
+  });
+
+  it('never sends totals of an over that ended while the database was slow', async () => {
+    await start();
+    const real = ctx.pool.query.bind(ctx.pool);
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const query = mock.method(ctx.pool, 'query', async (sql, values) => {
+      if (/FROM predictions/.test(sql)) await gate;
+      return real(sql, values);
+    });
+    await ctx.bowl(7);
+    release();
+    await updates.settled();
+    query.mock.restore();
+    assert.deepEqual(totalsIn(await joinNow()), []);
   });
 
   it('also sends them when another server bowls', async () => {

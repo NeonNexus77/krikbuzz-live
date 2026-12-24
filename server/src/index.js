@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { ensureAdmin } from './auth/admin.js';
+import { createChatRoom } from './chat/chatRoom.js';
 import { loadConfig } from './config.js';
 import { applySchema } from './db/applySchema.js';
 import { createPool } from './db/pool.js';
@@ -23,8 +24,11 @@ async function main() {
   await recent.start(); // load the recent balls before serving anyone
 
   const leaderboard = createLeaderboard({ pool, recent });
-  const app = createApp({ config, pool, engine, recent, leaderboard });
+  const chat = createChatRoom({ pool });
+  const app = createApp({ config, pool, engine, recent, leaderboard, chat });
   const live = createLiveServer({ pool, recent, maxConnections: config.maxWsConnections });
+  chat.onMessage((message) => live.broadcast({ type: 'chat', message }));
+  console.log(`AI chat check: ${config.geminiApiKey ? 'on' : 'off'}`);
   // After the live server, so that each ball is sent before what follows it.
   const updates = createPredictionUpdates({ pool, recent, live, leaderboard });
   const server = app.listen(config.port, (err) => {
