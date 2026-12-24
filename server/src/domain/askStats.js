@@ -6,7 +6,8 @@ import { findTeam } from './teams.js';
 // The questions "Ask the match" can answer. Each stat turns the balls of one game
 // into a sentence; every number and name in it comes from those balls.
 // "match" is { balls, card, teams }, with card = matchScorecard(balls).
-// "params" may name a player, a team, an over and an innings.
+// "params" may name a player, a team, an over and an innings, and "last" (a
+// number of overs).
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const list = (items) =>
@@ -14,6 +15,8 @@ const list = (items) =>
 const sum = (items) => items.reduce((total, item) => total + item, 0);
 
 const NOTHING = 'No ball has been bowled in this match yet.';
+const ORDER = ['first', 'second']; // the words for innings 1 and 2
+const DEFAULT_LAST_OVERS = 5;
 
 // The innings cards a question is about: all of them, or those of one innings or
 // team. "side" says whether the team is wanted as batters or as bowlers.
@@ -119,16 +122,23 @@ function nobodyNow(match, doing) {
   return null;
 }
 
+const ballsOfInnings = (match, number) => match.balls.filter((ball) => ball.innings === number);
+
+// Who is at which end after the newest ball of the innings being played.
+function creaseNow(match) {
+  const balls = ballsOfInnings(match, match.card.innings.length);
+  const crease = startInnings(findTeam(state(match).now.battingTeam));
+  crease.striker = balls[0].batter;
+  crease.nonStriker = balls[0].nonStriker;
+  for (const ball of balls) applyBall(crease, ball);
+  return crease;
+}
+
 function batting(match) {
   const none = nobodyNow(match, 'batting');
   if (none) return none;
   const { now } = state(match);
-  const balls = match.balls.filter((ball) => ball.innings === match.card.innings.length);
-  // Who is at which end after the newest ball.
-  const crease = startInnings(findTeam(now.battingTeam));
-  crease.striker = balls[0].batter;
-  crease.nonStriker = balls[0].nonStriker;
-  for (const ball of balls) applyBall(crease, ball);
+  const crease = creaseNow(match);
 
   const figures = (name) => {
     const batter = now.batters.find((b) => b.name === name) ?? { runs: 0, balls: 0 };
@@ -285,9 +295,11 @@ function allOvers(match, params = {}) {
       over: ball.over,
       team: ball.battingTeam,
       runs: 0,
+      wickets: 0,
       legal: 0,
     };
     over.runs += ball.runs;
+    if (ball.wicket) over.wickets += 1;
     if (ball.legal) over.legal += 1;
     overs.set(key, over);
   }
@@ -361,6 +373,136 @@ function fifties(match, params) {
   return `${list(texts)}.`;
 }
 
+// A dot ball counts to the over and brings no run of any kind.
+const isDot = (ball) => ball.legal && ball.runs === 0;
+
+function dotBalls(match, params) {
+  const { player, team } = params;
+  // The dot balls of the given innings that "wanted" says yes to.
+  const count = (inningsCards, wanted = () => true) => {
+    const numbers = new Set(inningsCards.map((card) => card.number));
+    return match.balls.filter((b) => numbers.has(b.innings) && isDot(b) && wanted(b)).length;
+  };
+  const where = params.innings ? ` in the ${ORDER[params.innings - 1]} innings` : '';
+  const all = cards(match, { innings: params.innings });
+  if (all.length === 0) return notStarted();
+
+  if (player) {
+    const bowler = people(match, params, 'bowlers').find((p) => p.name === player);
+    if (bowler) {
+      const dots = count(all, (b) => b.bowler === player);
+      return `${player} of ${bowler.team} has bowled ${plural(dots, 'dot ball')}${where}.`;
+    }
+    const batter = people(match, params, 'batters').find((p) => p.name === player);
+    if (!batter) return `${player} has not batted or bowled${where} yet.`;
+    const dots = count(all, (b) => b.batter === player);
+    return `${player} of ${batter.team} has faced ${plural(dots, 'dot ball')}${where}.`;
+  }
+
+  if (team) {
+    const batted = cards(match, params, 'battingTeam');
+    const bowled = cards(match, params, 'bowlingTeam');
+    const parts = [];
+    if (batted.length) parts.push(`faced ${plural(count(batted), 'dot ball')} while batting`);
+    if (bowled.length) parts.push(`bowled ${plural(count(bowled), 'dot ball')} while bowling`);
+    if (parts.length === 0) return notStarted();
+    return `${team} have ${list(parts)}${where}.`;
+  }
+
+  return `There have been ${plural(count(all), 'dot ball')}${where || ' in this match'}.`;
+}
+
+// The partnerships of one innings, in order. A partnership is everything scored,
+// extras too, until a wicket falls. A wide is not a ball faced.
+function partnershipsOf(balls) {
+  const all = [];
+  let open = null;
+  for (const ball of balls) {
+    if (!open) {
+      open = { pair: [ball.batter, ball.nonStriker], runs: 0, balls: 0, out: false };
+      all.push(open);
+    }
+    open.runs += ball.runs;
+    if (ball.extraType !== 'wide') open.balls += 1;
+    if (ball.wicket) {
+      open.out = true;
+      open = null; // the next ball starts a new one
+    }
+  }
+  return all;
+}
+
+function biggestPartnership(match, params) {
+  const wanted = cards(match, params);
+  if (wanted.length === 0) return notStarted();
+  const all = wanted.flatMap((card) =>
+    partnershipsOf(ballsOfInnings(match, card.number)).map((p) => ({ ...p, card })),
+  );
+  const most = Math.max(...all.map((p) => p.runs));
+  if (most === 0) return 'No partnership has scored a run yet.';
+  const top = all.filter((p) => p.runs === most);
+  const so = state(match).finished ? '' : ' so far';
+  const who = ({ pair, card }) =>
+    `${pair[0]} and ${pair[1]} for ${card.battingTeam} in the ${ORDER[card.number - 1]} innings`;
+  if (top.length > 1) {
+    const each = top.map((p) => `${who(p)}, from ${plural(p.balls, 'ball')}`);
+    return `The biggest partnerships${so}, with ${plural(most, 'run')} each: ${each.join('; ')}.`;
+  }
+  const [best] = top;
+  return `The biggest partnership${so} is ${plural(most, 'run')} from ${plural(best.balls, 'ball')}, by ${who(best)}.`;
+}
+
+// The pair batting now. When the question is about an innings or a team that is
+// not batting now, it says so and gives the biggest partnership instead.
+function currentPartnership(match, params) {
+  const instead = (why) => `${why} ${biggestPartnership(match, params)}`;
+  const none = nobodyNow(match, 'batting');
+  if (none) return instead(none);
+  const number = match.card.innings.length;
+  const { now } = state(match);
+  if (params.innings > number) return notStarted();
+  if (params.innings && params.innings !== number) return instead('That innings is over.');
+  if (params.team && params.team !== now.battingTeam) return instead(`${params.team} are not batting now.`);
+
+  const last = partnershipsOf(ballsOfInnings(match, number)).at(-1);
+  // After a wicket, the new pair has not faced a ball yet.
+  const { runs, balls } = last.out ? { runs: 0, balls: 0 } : last;
+  const { striker, nonStriker } = creaseNow(match);
+  return (
+    `The current partnership for ${now.battingTeam} is ${plural(runs, 'run')} from ` +
+    `${plural(balls, 'ball')}, between ${striker} and ${nonStriker}.`
+  );
+}
+
+// The last few completed overs of one innings: the one asked, or else the one
+// being played.
+function lastOvers(match, params) {
+  const asked = params.last ?? DEFAULT_LAST_OVERS;
+  const scope = params.innings || params.team ? params : { innings: match.card.innings.length };
+  const [card] = cards(match, scope);
+  if (!card) return notStarted();
+  const innings = `the ${ORDER[card.number - 1]} innings`;
+  const counted = allOvers(match, { innings: card.number })
+    .filter((over) => over.complete)
+    .slice(-asked);
+  if (counted.length === 0) return `No over has been completed yet in ${innings}.`;
+
+  const [first, last] = [counted[0].over, counted.at(-1).over];
+  const which = first === last ? `over ${first}` : `overs ${first} to ${last}`;
+  const scored =
+    `${card.battingTeam} scored ${plural(sum(counted.map((o) => o.runs)), 'run')} and ` +
+    `lost ${plural(sum(counted.map((o) => o.wickets)), 'wicket')}`;
+  if (counted.length < asked) {
+    const have = counted.length === 1 ? 'has' : 'have';
+    return (
+      `Only ${plural(counted.length, 'over')} ${have} been completed in ${innings}: ` +
+      `in ${which}, ${scored}.`
+    );
+  }
+  const overs = asked === 1 ? 'completed over' : `${asked} completed overs`;
+  return `In the last ${overs} of ${innings}, ${which}, ${scored}.`;
+}
+
 // id, what it answers (told to the AI), the function, the values it can use and
 // the values it must have.
 const stat = (id, about, run, uses = [], needs = []) => ({ id, about, run, uses, needs });
@@ -397,6 +539,10 @@ export const STATS = [
   stat('teams', 'which teams are playing', teams, ANY_TEAM),
   stat('ducks', 'batters out without scoring', ducks, SCOPE),
   stat('fifties', 'batters with 50 runs or more', fifties, SCOPE),
+  stat('dotBalls', 'how many dot balls, also by one bowler', dotBalls, ['player', 'team', 'innings']),
+  stat('partnership', 'the biggest partnership', biggestPartnership, SCOPE),
+  stat('currentPartnership', 'the partnership of the pair batting now', currentPartnership, SCOPE),
+  stat('lastOvers', 'runs and wickets in the last few overs', lastOvers, ['last', 'team', 'innings']),
 ];
 
 // The sentence with the facts for a chosen stat.

@@ -230,12 +230,12 @@ describe('asking Gemma', () => {
     }
   });
 
-  it('waits at most 2.5 seconds by default', async () => {
+  it('waits at most 1.8 seconds by default', async () => {
     respond = () => {};
     const start = Date.now();
     assert.equal(await ask()('hi'), null);
     const took = Date.now() - start;
-    assert.ok(took >= 2400 && took < 3500, `${took}`);
+    assert.ok(took >= 1700 && took < 2800, `${took}`);
     assert.match(warnings.mock.calls[0].arguments[0], /TimeoutError/);
   });
 

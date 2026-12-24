@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
-import { createAskModel, createCommentaryModels } from '../src/ai/models.js';
-import { createGemma } from '../src/moderation/gemma.js';
+import {
+  createAskModel,
+  createCommentaryModels,
+  createFlashLiteLimit,
+  createVoiceModel,
+} from '../src/ai/models.js';
+import { createCallLimit } from '../src/ai/callLimit.js';
+import { createChatAI, createGemma } from '../src/moderation/gemma.js';
 import { answers, hangs, says, startFakeGoogle, status } from './fakeGoogle.js';
 
 const KEY = 'secret-key-456';
@@ -143,11 +149,11 @@ describe('calling Gemini', () => {
     assert.equal(fake.requests.length, 10);
   });
 
-  it('retries Gemma too, inside its time limit', async () => {
+  it('does not try Gemma again after a 503: the backup is asked instead', async () => {
     const gemma = createGemma({ apiKey: KEY, url: fake.url });
     fake.respond = inTurn(status(503), says('ABUSE'));
-    assert.equal(await gemma('x'), 'abuse');
-    assert.equal(fake.requests.length, 2);
+    assert.equal(await gemma('x'), null);
+    assert.equal(fake.requests.length, 1);
   });
 
   it('stops at the daily limit of each model', async () => {
@@ -157,7 +163,7 @@ describe('calling Gemini', () => {
     let time = Date.parse('2026-12-01T08:00:00Z'); // midnight in California
     const now = () => time;
     const [first, backup] = createCommentaryModels({ apiKey: KEY, now });
-    const limits = [[first, 480], [backup, 180], [createAskModel({ apiKey: KEY, now }), 200]];
+    const limits = [[first, 480], [backup, 120], [createAskModel({ apiKey: KEY, now }), 200]];
     for (const [model, perDay] of limits) {
       time = Date.parse('2026-12-01T08:00:00Z');
       for (let i = 0; i < 10; i += 1) assert.ok(await model('x', SCHEMA));
@@ -172,6 +178,80 @@ describe('calling Gemini', () => {
       time = Date.parse('2026-12-02T08:00:00Z');
       assert.ok(await model('x', SCHEMA), 'a new day');
     }
+  });
+
+  describe('the shared count of gemini-3.1-flash-lite', () => {
+    let time;
+    let calls; // the model of every call that reached Google
+    let flashLite;
+    let options;
+    const now = () => time;
+    const FLASH_LITE = 'gemini-3.1-flash-lite';
+    const sent = () => calls.filter((name) => name === FLASH_LITE).length;
+    // All four jobs on the model. For the chat check, Gemma is busy every time.
+    const jobs = () => {
+      const [, backup] = createCommentaryModels(options);
+      const chat = createChatAI(options);
+      return [
+        () => backup('x', SCHEMA),
+        () => createAskModel(options)('x', SCHEMA),
+        () => createVoiceModel(options)('x', SCHEMA),
+        () => chat('x'),
+      ];
+    };
+
+    beforeEach(() => {
+      time = Date.parse('2026-12-01T08:00:00Z');
+      calls = [];
+      flashLite = createFlashLiteLimit(now);
+      options = { apiKey: KEY, now, flashLite };
+      mock.method(globalThis, 'fetch', async (url) => {
+        const name = /models\/(.+):generateContent$/.exec(url)[1];
+        calls.push(name);
+        if (name.startsWith('gemma')) return new Response('{}', { status: 503 });
+        const text = name === FLASH_LITE ? 'OK' : '{}';
+        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      });
+    });
+
+    it('lets the four jobs together make 14 calls in 60 seconds', async () => {
+      const [backup, ask, voice, chat] = jobs();
+      for (let i = 0; i < 10; i += 1) for (const job of [backup, ask, voice, chat]) await job();
+      assert.equal(sent(), 14);
+      time += 59_999;
+      for (const job of [backup, ask, voice, chat]) await job();
+      assert.equal(sent(), 14);
+      time += 1; // the first calls are now a minute old
+      for (let i = 0; i < 10; i += 1) for (const job of [backup, ask, voice, chat]) await job();
+      assert.equal(sent(), 28);
+    });
+
+    it('counts a refused call nowhere', async () => {
+      const own = createCallLimit({ perMinute: 2, perDay: 3, now, shared: flashLite });
+      // Refused by the shared count: the job's own minute and day stay empty.
+      for (let i = 0; i < 14; i += 1) assert.equal(flashLite(), true);
+      for (let i = 0; i < 20; i += 1) assert.equal(own(), false);
+      assert.equal(own.dayUsedUp(), false);
+      time += 60_000;
+      assert.deepEqual([own(), own()], [true, true]);
+      // Refused by the job's own minute: no shared turn is used.
+      for (let i = 0; i < 20; i += 1) assert.equal(own(), false);
+      let free = 0;
+      while (flashLite()) free += 1;
+      assert.equal(free, 12);
+      time += 60_000;
+      assert.equal(own(), true);
+      assert.equal(own.dayUsedUp(), true);
+    });
+
+    it('does not hold back gemini-3.5-flash-lite or Gemma', async () => {
+      while (flashLite());
+      const [main] = createCommentaryModels(options);
+      for (let i = 0; i < 10; i += 1) assert.ok(await main('x', SCHEMA));
+      await createGemma(options)('x');
+      assert.equal(calls.length, 11);
+      assert.equal(sent(), 0);
+    });
   });
 
   it('never calls without a key', async () => {

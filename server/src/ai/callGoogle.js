@@ -16,8 +16,11 @@ const RETRY_AFTER_MS = 200;
 // is not clear. Returns that, or null if there is no usable answer. The log says
 // which kind of failure it was, never the text, the answer or the key.
 // "takeTurn" counts one more call against our limits, and says if it may be made.
-// "parts" is anything sent besides the prompt, such as a recording.
-export async function callGoogle({ url, apiKey, prompt, parts = [], settings, read, takeTurn, timeoutMs, signal }) {
+// "parts" is anything sent besides the prompt, such as a recording. "retry" is
+// false when the caller has another model to ask instead.
+export async function callGoogle({
+  url, apiKey, prompt, parts = [], settings, read, takeTurn, timeoutMs, signal, retry = true,
+}) {
   // One limit for everything: both tries, the wait between them and the reading.
   const tooSlow = AbortSignal.timeout(timeoutMs);
   // "signal" lets a shutdown stop the call.
@@ -35,7 +38,7 @@ export async function callGoogle({ url, apiKey, prompt, parts = [], settings, re
   };
   try {
     let response = await fetch(url, request);
-    if (response.status === 503) {
+    if (response.status === 503 && retry) {
       await response.body?.cancel();
       await sleep(RETRY_AFTER_MS, undefined, { signal: stop });
       if (takeTurn()) response = await fetch(url, request);

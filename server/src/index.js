@@ -1,5 +1,5 @@
 import { createCommentator } from './ai/commentator.js';
-import { createCommentaryModels } from './ai/models.js';
+import { createCommentaryModels, createFlashLiteLimit } from './ai/models.js';
 import { createApp } from './app.js';
 import { ensureAdmin } from './auth/admin.js';
 import { createChatRoom } from './chat/chatRoom.js';
@@ -28,7 +28,9 @@ async function main() {
 
   const leaderboard = createLeaderboard({ pool, recent });
   const chat = createChatRoom({ pool });
-  const app = createApp({ config, pool, engine, recent, leaderboard, chat });
+  // One count a minute for gemini-3.1-flash-lite, for every job that uses it.
+  const flashLite = createFlashLiteLimit();
+  const app = createApp({ config, pool, engine, recent, leaderboard, chat, flashLite });
   const live = createLiveServer({ pool, recent, maxConnections: config.maxWsConnections });
   chat.onMessage((message) => live.broadcast({ type: 'chat', message }));
   console.log(`AI (chat check, commentary, Ask): ${config.geminiApiKey ? 'on' : 'off'}`);
@@ -38,7 +40,10 @@ async function main() {
   // Without a key there is nothing to write: every ball gets a ready-made line.
   const commentator =
     config.geminiApiKey &&
-    createCommentator({ pool, models: createCommentaryModels({ apiKey: config.geminiApiKey }) });
+    createCommentator({
+      pool,
+      models: createCommentaryModels({ apiKey: config.geminiApiKey, flashLite }),
+    });
   const server = app.listen(config.port, (err) => {
     if (err) fail(err); // for example, the port is already in use
     else {

@@ -432,19 +432,19 @@ describe('ask: the address', () => {
     assert.equal((await post('demo', { question: 'score' })).status, 200);
   });
 
-  it('lets one visitor use the AI for 30 questions a day, then still answers', async () => {
-    for (let i = 0; i < 40; i += 1) {
+  it('lets one visitor use the AI for 50 questions a day, then still answers', async () => {
+    for (let i = 0; i < 60; i += 1) {
       time += 4000;
       const res = await post('demo', { question: 'score' });
       assert.equal(res.body.stat, 'score');
     }
-    assert.equal(asked.length, 30);
+    assert.equal(asked.length, 50);
     time += 4000;
     assert.equal((await post('demo', { question: 'smashing it most?' })).body.stat, null);
-    assert.equal(asked.length, 30);
+    assert.equal(asked.length, 50);
     time += 24 * 60 * 60 * 1000;
     await post('demo', { question: 'score' });
-    assert.equal(asked.length, 31);
+    assert.equal(asked.length, 51);
   });
 
   it('remembers only so many visitors', () => {

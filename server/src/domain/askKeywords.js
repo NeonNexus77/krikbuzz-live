@@ -24,7 +24,19 @@ const WHO = /\b(who|which|kaun|kon|kisne)\b/;
 const MOST = '(most|sabse zyada|sabse jyada|highest number of)';
 const MOST_WORDS = 'most sabse zyada jyada highest number hit hits maare maara lagaye lagaya batter batsman player';
 
+const PARTNERSHIP = '(partnerships?|sajhedari|saajhedari)';
+const PREVIOUS = '(last|previous|pichle|pichhle)';
+
 const RULES = [
+  rule('dotBalls', /\bdots?\b/,
+    'dot dots ball balls bowled bowl bowling by total faced played dala dale daale daali dali phenke khele', WHO),
+  rule('partnership',
+    new RegExp(`^(?=.*\\b(biggest|best|highest|largest|top|sabse badi|sabse bada)\\b)(?=.*\\b(${PARTNERSHIP}|stand)\\b)`),
+    'biggest best highest largest top sabse badi bada partnership partnerships stand sajhedari saajhedari run runs which between kiski kinke'),
+  rule('currentPartnership', new RegExp(`\\b${PARTNERSHIP}\\b|\\bcurrent stand\\b`),
+    'current partnership sajhedari saajhedari stand going on run runs balls between batting chal rahi'),
+  rule('lastOvers', new RegExp(`\\b${PREVIOUS} overs\\b`),
+    'last previous pichle pichhle overs runs run wickets wicket came scored made bane bana aaye fell fall gire gaye lost how score'),
   rule('strikeRate', /strike ?rate/, 'strike rate strikerate'),
   rule('economy', /economy/, 'economy rate'),
   rule('ducks', /\bducks?\b/, 'duck ducks out for batter batters batsman batsmen'),
@@ -76,11 +88,16 @@ export const KNOWN_WORDS = new Set([...FILLER, ...RULES.flatMap((r) => [...r.all
 const ORDINALS = `first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth
   thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth`.split(/\s+/);
 
+const LAST_OVERS = new RegExp(
+  `\\b(?:last|previous|pichle|pichhle) (\\d{1,2}|${Object.keys(NUMBER_WORDS).join('|')}) overs?\\b`,
+  'g',
+);
+
 const isTeam = (name) => TEAMS.some((team) => team.name === name);
 
 // Takes the names, over number and innings number out of a question.
 export function readQuestion(question) {
-  const found = { players: new Set(), teams: new Set(), over: null, innings: null };
+  const found = { players: new Set(), teams: new Set(), over: null, innings: null, last: null };
   let text = question
     .toLowerCase()
     .replace(/['’]s\b/g, '')
@@ -99,18 +116,20 @@ export function readQuestion(question) {
     });
   }
 
-  // Replaces a phrase such as "over 5" and remembers its number.
-  const take = (pattern, key, value) => {
+  // Replaces a phrase such as "over 5" with "left" and remembers its number.
+  const take = (pattern, key, value, left = ' ') => {
     text = text.replace(pattern, (...match) => {
       found[key] = value(match);
-      return key === 'over' ? ' over ' : ' ';
+      return left;
     });
   };
+  // "last 5 overs" and "pichle five over".
+  take(LAST_OVERS, 'last', (m) => NUMBER_WORDS[m[1]] ?? Number(m[1]), ' last overs ');
   take(/\b(first|1st|pehl[ie]) innings?\b|\binnings? (1|one)\b/g, 'innings', () => 1);
   take(/\b(second|2nd|d[uo]osr[ie]|dusr[ie]) innings?\b|\binnings? (2|two)\b/g, 'innings', () => 2);
-  take(/\bover (?:number |no\.? )?(\d{1,2})\b/g, 'over', (m) => Number(m[1]));
-  take(/\b(\d{1,2}) ?(?:st|nd|rd|th|ve|vein|wein) over\b/g, 'over', (m) => Number(m[1]));
-  take(new RegExp(`\\b(${ORDINALS.join('|')}) over\\b`, 'g'), 'over', (m) => ORDINALS.indexOf(m[1]) + 1);
+  take(/\bover (?:number |no\.? )?(\d{1,2})\b/g, 'over', (m) => Number(m[1]), ' over ');
+  take(/\b(\d{1,2}) ?(?:st|nd|rd|th|ve|vein|wein) over\b/g, 'over', (m) => Number(m[1]), ' over ');
+  take(new RegExp(`\\b(${ORDINALS.join('|')}) over\\b`, 'g'), 'over', (m) => ORDINALS.indexOf(m[1]) + 1, ' over ');
 
   found.words = text.match(/[\p{L}\p{M}\p{N}.]*[\p{L}\p{M}\p{N}]/gu) ?? [];
   return found;
@@ -150,9 +169,10 @@ function matchRules(question, teams) {
   if (morePlayers.length || moreTeams.length) return null;
   if (player && !playersOf(teams).includes(player)) return null;
   if (team && !teams.includes(team)) return null;
-  if (found.over !== null && (found.over < 1 || found.over > OVERS_PER_INNINGS)) return null;
+  const isOver = (number) => number === null || (number >= 1 && number <= OVERS_PER_INNINGS);
+  if (!isOver(found.over) || !isOver(found.last)) return null;
 
-  const values = { player, team, over: found.over, innings: found.innings };
+  const values = { player, team, over: found.over, innings: found.innings, last: found.last };
   const given = Object.entries(values).filter(([, value]) => value);
   const params = Object.fromEntries(given);
   const text = found.words.join(' ');

@@ -1,12 +1,13 @@
 import express from 'express';
 import { createAskLimiter } from './ai/askLimiter.js';
-import { createAskModel, createVoiceModel } from './ai/models.js';
+import { createAskModel, createFlashLiteLimit, createVoiceModel } from './ai/models.js';
 import { createLoginLimiter } from './auth/loginLimiter.js';
+import { PasswordsBusy } from './auth/passwordQueue.js';
 import { createChatLimiter } from './chat/chatLimiter.js';
 import { createChatRoom } from './chat/chatRoom.js';
 import { createLeaderboard } from './live/leaderboardCache.js';
 import { createRecentBalls } from './live/recentBalls.js';
-import { createGemma } from './moderation/gemma.js';
+import { createChatAI } from './moderation/gemma.js';
 import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
@@ -28,9 +29,10 @@ export function createApp({
   leaderboard = createLeaderboard({ pool, recent }),
   chat = createChatRoom({ pool }),
   chatLimiter = createChatLimiter(),
-  askAI = createGemma({ apiKey: config.geminiApiKey }),
-  askModel = createAskModel({ apiKey: config.geminiApiKey }),
-  voiceModel = createVoiceModel({ apiKey: config.geminiApiKey }),
+  flashLite = createFlashLiteLimit(), // index.js shares it with commentary
+  askAI = createChatAI({ apiKey: config.geminiApiKey, flashLite }),
+  askModel = createAskModel({ apiKey: config.geminiApiKey, flashLite }),
+  voiceModel = createVoiceModel({ apiKey: config.geminiApiKey, flashLite }),
   askLimiter = createAskLimiter(),
   webDir, // the built website; the default is dist/
 }) {
@@ -82,6 +84,11 @@ function handleError(err, req, res, next) {
   // Other mistakes by the client, such as an unknown text encoding.
   if (err.status >= 400 && err.status < 500) {
     return res.status(err.status).json({ error: 'Bad request' });
+  }
+  // Too many signups and logins are waiting for the password worker.
+  if (err instanceof PasswordsBusy) {
+    res.set('Retry-After', String(err.retryAfter));
+    return res.status(503).json({ error: err.message });
   }
   // Details go to our log only, never to the visitor.
   console.error(err.stack);

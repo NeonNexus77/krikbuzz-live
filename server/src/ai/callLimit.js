@@ -8,7 +8,9 @@ const pacificDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_An
 export const pacificDay = (time) => pacificDate.format(time);
 
 // Returns takeTurn(): true, and counts the call, if it is within both limits.
-export function createCallLimit({ perMinute, perDay, now = Date.now }) {
+// "shared" is another takeTurn that must also agree, for a count that several
+// jobs have together. A refused call is counted nowhere.
+export function createCallLimit({ perMinute, perDay, now = Date.now, shared }) {
   let lastMinute = []; // times of the calls in the last 60 seconds
   let day = '';
   let callsToday = 0;
@@ -22,6 +24,8 @@ export function createCallLimit({ perMinute, perDay, now = Date.now }) {
     }
     lastMinute = lastMinute.filter((t) => time - t < 60_000);
     if (lastMinute.length >= perMinute || callsToday >= perDay) return false;
+    // Asked last, because saying yes counts the call there.
+    if (shared && !shared()) return false;
     lastMinute.push(time);
     callsToday += 1;
     return true;

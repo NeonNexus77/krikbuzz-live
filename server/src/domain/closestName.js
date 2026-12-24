@@ -8,10 +8,21 @@ import { TEAMS } from './teams.js';
 
 const list = (text) => text.trim().split(/\s+/);
 
+// Cricket words, also ones we have no figures for. Without this list, "maiden"
+// would be answered with: I can't find "maiden" in this match.
+const CRICKET = `dot dots maiden maidens partnership partnerships stand stands sajhedari saajhedari
+  powerplay powerplays power play plays death middle economy economies average averages strike rate boundary boundaries
+  yorker yorkers bouncer bouncers full toss googly spin spinner spinners pace pacer pacers seamer
+  swing delivery deliveries catch catches caught stumping stumpings stumped lbw bowled run out
+  review drs appeal free hit hat trick tricks hattrick hattricks century centuries hundreds half fifty fifties
+  duck ducks toss tosses stump stumps wicketkeepers umpire umpires captain captains keeper keepers wicketkeeper fielder fielders
+  batter batters batsman batsmen bowler bowlers allrounder sixer sixers chauka chakka pitch`;
+
 // Words of ordinary questions. They are never read as a name.
 const COMMON = new Set([
   ...KNOWN_WORDS,
   ...Object.keys(NUMBER_WORDS),
+  ...list(CRICKET),
   ...list(`runs run over overs chase chasing target four fours six sixes wicket wickets ball balls
     who what whats where when why how which other others another man main very more most than then
     there here their them his her he she him you your we our can could will would should please

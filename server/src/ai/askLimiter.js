@@ -1,7 +1,7 @@
 import { pacificDay } from './callLimit.js';
 
 const PER_MINUTE = 20;
-const AI_PER_DAY = 30; // so that one visitor cannot use up the day's AI calls
+const AI_PER_DAY = 50; // so that one visitor cannot use up the day's AI calls
 const VOICE_PER_DAY = 20; // recordings, which have a daily budget of their own
 const MAX_VISITORS = 10_000; // memory limit
 
