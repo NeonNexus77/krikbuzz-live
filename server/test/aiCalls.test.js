@@ -7,7 +7,7 @@ import {
   createVoiceModel,
 } from '../src/ai/models.js';
 import { createCallLimit } from '../src/ai/callLimit.js';
-import { createChatAI, createGemma } from '../src/moderation/gemma.js';
+import { createGemma } from '../src/moderation/gemma.js';
 import { answers, hangs, says, startFakeGoogle, status } from './fakeGoogle.js';
 
 const KEY = 'secret-key-456';
@@ -149,7 +149,7 @@ describe('calling Gemini', () => {
     assert.equal(fake.requests.length, 10);
   });
 
-  it('does not try Gemma again after a 503: the backup is asked instead', async () => {
+  it('does not try Gemma again after a 503', async () => {
     const gemma = createGemma({ apiKey: KEY, url: fake.url });
     fake.respond = inTurn(status(503), says('ABUSE'));
     assert.equal(await gemma('x'), null);
@@ -163,7 +163,7 @@ describe('calling Gemini', () => {
     let time = Date.parse('2026-12-01T08:00:00Z'); // midnight in California
     const now = () => time;
     const [first, backup] = createCommentaryModels({ apiKey: KEY, now });
-    const limits = [[first, 480], [backup, 120], [createAskModel({ apiKey: KEY, now }), 200]];
+    const limits = [[first, 480], [backup, 180], [createAskModel({ apiKey: KEY, now }), 200]];
     for (const [model, perDay] of limits) {
       time = Date.parse('2026-12-01T08:00:00Z');
       for (let i = 0; i < 10; i += 1) assert.ok(await model('x', SCHEMA));
@@ -188,15 +188,13 @@ describe('calling Gemini', () => {
     const now = () => time;
     const FLASH_LITE = 'gemini-3.1-flash-lite';
     const sent = () => calls.filter((name) => name === FLASH_LITE).length;
-    // All four jobs on the model. For the chat check, Gemma is busy every time.
+    // All three jobs on the model.
     const jobs = () => {
       const [, backup] = createCommentaryModels(options);
-      const chat = createChatAI(options);
       return [
         () => backup('x', SCHEMA),
         () => createAskModel(options)('x', SCHEMA),
         () => createVoiceModel(options)('x', SCHEMA),
-        () => chat('x'),
       ];
     };
 
@@ -208,21 +206,19 @@ describe('calling Gemini', () => {
       mock.method(globalThis, 'fetch', async (url) => {
         const name = /models\/(.+):generateContent$/.exec(url)[1];
         calls.push(name);
-        if (name.startsWith('gemma')) return new Response('{}', { status: 503 });
-        const text = name === FLASH_LITE ? 'OK' : '{}';
-        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+        return Response.json({ candidates: [{ content: { parts: [{ text: '{}' }] } }] });
       });
     });
 
-    it('lets the four jobs together make 14 calls in 60 seconds', async () => {
-      const [backup, ask, voice, chat] = jobs();
-      for (let i = 0; i < 10; i += 1) for (const job of [backup, ask, voice, chat]) await job();
+    it('lets the three jobs together make 14 calls in 60 seconds', async () => {
+      const all = jobs();
+      for (let i = 0; i < 10; i += 1) for (const job of all) await job();
       assert.equal(sent(), 14);
       time += 59_999;
-      for (const job of [backup, ask, voice, chat]) await job();
+      for (const job of all) await job();
       assert.equal(sent(), 14);
       time += 1; // the first calls are now a minute old
-      for (let i = 0; i < 10; i += 1) for (const job of [backup, ask, voice, chat]) await job();
+      for (let i = 0; i < 10; i += 1) for (const job of all) await job();
       assert.equal(sent(), 28);
     });
 

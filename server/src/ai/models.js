@@ -5,16 +5,14 @@ import { createCallLimit } from './callLimit.js';
 // A higher temperature makes commentary more varied. Ask keeps the default.
 // Each job may make 10 calls a minute and has its own share of the day.
 const COMMENTARY = { model: 'gemini-3.5-flash-lite', perDay: 480, temperature: 1.1 };
-// The backup, Ask, voice and the chat check's backup use the same Google model.
-// Its 500 a day are split between them: 120 + 200 + 100 + 60. Its 15 a minute
-// are for all four together: see createFlashLiteLimit.
-const BACKUP = { model: 'gemini-3.1-flash-lite', perDay: 120, temperature: 1.1 };
+// The backup, Ask and voice use the same Google model. Its 500 a day are split
+// between them: 180 + 200 + 100. Its 15 a minute are for all three together:
+// see createFlashLiteLimit.
+const BACKUP = { model: 'gemini-3.1-flash-lite', perDay: 180, temperature: 1.1 };
 const ASK = { model: 'gemini-3.1-flash-lite', perDay: 200 };
 // Turns spoken questions into text: no creativity wanted.
 const VOICE = { model: 'gemini-3.1-flash-lite', perDay: 100, temperature: 0 };
-// Asked only when Gemma gives no answer about a chat message.
-export const CHAT_BACKUP = { model: 'gemini-3.1-flash-lite', perDay: 60 };
-export const PER_MINUTE = 10;
+const PER_MINUTE = 10;
 const FLASH_LITE_PER_MINUTE = 14; // one under Google's limit
 const TIMEOUT_MS = 10_000; // callers usually give their own
 

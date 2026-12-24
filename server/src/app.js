@@ -7,7 +7,7 @@ import { createChatLimiter } from './chat/chatLimiter.js';
 import { createChatRoom } from './chat/chatRoom.js';
 import { createLeaderboard } from './live/leaderboardCache.js';
 import { createRecentBalls } from './live/recentBalls.js';
-import { createChatAI } from './moderation/gemma.js';
+import { createChatAI } from './moderation/chatAI.js';
 import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
@@ -30,7 +30,7 @@ export function createApp({
   chat = createChatRoom({ pool }),
   chatLimiter = createChatLimiter(),
   flashLite = createFlashLiteLimit(), // index.js shares it with commentary
-  askAI = createChatAI({ apiKey: config.geminiApiKey, flashLite }),
+  askAI = createChatAI({ apiKey: config.geminiApiKey }),
   askModel = createAskModel({ apiKey: config.geminiApiKey, flashLite }),
   voiceModel = createVoiceModel({ apiKey: config.geminiApiKey, flashLite }),
   askLimiter = createAskLimiter(),

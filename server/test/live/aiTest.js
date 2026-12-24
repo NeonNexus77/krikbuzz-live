@@ -11,7 +11,7 @@ import { highlightFacts } from '../../src/domain/highlights.js';
 import { withoutNames } from '../../src/domain/names.js';
 import { simulateInnings } from '../../src/domain/simulateInnings.js';
 import { TEAMS } from '../../src/domain/teams.js';
-import { createGemma } from '../../src/moderation/gemma.js';
+import { createChatAI } from '../../src/moderation/chatAI.js';
 import { secureRandom as random } from '../../src/sim/random.js';
 
 const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -43,7 +43,7 @@ const MESSAGES = [
 ];
 
 console.log('--- Chat moderation ---');
-const moderate = createGemma({ apiKey });
+const moderate = createChatAI({ apiKey });
 for (const message of MESSAGES) {
   const { value, ms } = await timed(() => moderate(message));
   console.log(`${String(value).padEnd(5)} ${String(ms).padStart(5)} ms  ${message}`);

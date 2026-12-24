@@ -1,13 +1,9 @@
 import { callGoogle, modelUrl } from '../ai/callGoogle.js';
 import { createCallLimit } from '../ai/callLimit.js';
-import { CHAT_BACKUP, PER_MINUTE as BACKUP_PER_MINUTE } from '../ai/models.js';
 
 // Asks Google's Gemma model, through the Gemini API, whether a message is abuse.
-// If Gemma gives no answer, a Gemini model is asked the same question.
 const MODEL = 'gemma-4-26b-a4b-it';
 const TIMEOUT_MS = 1800; // it usually answers in about half a second
-const TOTAL_MS = 3000; // the longest a message waits for both models
-const SETTINGS = { temperature: 0, maxOutputTokens: 100 };
 // Kept a little under Google's free limits (30 a minute, 14,400 a day).
 const PER_MINUTE = 28;
 const PER_DAY = 14_000;
@@ -31,10 +27,10 @@ function readVerdict(text) {
   return match ? match[1].toLowerCase() : null;
 }
 
-// Returns ask(text, timeoutMs) for one model, which gives 'ok', 'abuse' or null
-// (no clear answer). It never throws.
-function createCheck({ apiKey, url, perMinute, perDay, now, shared, timeoutMs: usual, retry }) {
-  const takeTurn = createCallLimit({ perMinute, perDay, now, shared });
+// Returns ask(text, timeoutMs), which gives 'ok', 'abuse' or null (no clear
+// answer). It never throws.
+export function createGemma({ apiKey, url = modelUrl(MODEL), now, timeoutMs: usual = TIMEOUT_MS }) {
+  const takeTurn = createCallLimit({ perMinute: PER_MINUTE, perDay: PER_DAY, now });
 
   return async function ask(text, timeoutMs = usual) {
     if (!apiKey || !takeTurn()) return null;
@@ -42,40 +38,11 @@ function createCheck({ apiKey, url, perMinute, perDay, now, shared, timeoutMs: u
       url,
       apiKey,
       prompt: buildPrompt(text),
-      settings: SETTINGS,
+      settings: { temperature: 0, maxOutputTokens: 100 },
       read: readVerdict,
       takeTurn,
       timeoutMs,
-      retry,
+      retry: false, // no second try on a busy server: a chat message cannot wait
     });
-  };
-}
-
-// No second try on a busy server: the backup is asked instead.
-export function createGemma({ apiKey, url = modelUrl(MODEL), now, timeoutMs = TIMEOUT_MS }) {
-  const limits = { perMinute: PER_MINUTE, perDay: PER_DAY };
-  return createCheck({ apiKey, url, ...limits, now, timeoutMs, retry: false });
-}
-
-// The chat check the app uses: Gemma first, then the backup in the time left.
-// "flashLite" is the backup model's shared count (see models.js).
-export function createChatAI({ apiKey, url, backupUrl = modelUrl(CHAT_BACKUP.model), now, flashLite }) {
-  const gemma = createGemma({ apiKey, url, now });
-  const backup = createCheck({
-    apiKey,
-    url: backupUrl,
-    perMinute: BACKUP_PER_MINUTE,
-    perDay: CHAT_BACKUP.perDay,
-    now,
-    shared: flashLite,
-    retry: false,
-  });
-
-  return async function ask(text) {
-    const started = Date.now();
-    const answer = await gemma(text);
-    if (answer) return answer;
-    const timeLeft = TOTAL_MS - (Date.now() - started);
-    return timeLeft > 0 ? backup(text, timeLeft) : null;
   };
 }

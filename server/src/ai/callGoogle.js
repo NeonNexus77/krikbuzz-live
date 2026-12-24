@@ -17,7 +17,7 @@ const RETRY_AFTER_MS = 200;
 // which kind of failure it was, never the text, the answer or the key.
 // "takeTurn" counts one more call against our limits, and says if it may be made.
 // "parts" is anything sent besides the prompt, such as a recording. "retry" is
-// false when the caller has another model to ask instead.
+// false when the caller cannot wait for a second try.
 export async function callGoogle({
   url, apiKey, prompt, parts = [], settings, read, takeTurn, timeoutMs, signal, retry = true,
 }) {
