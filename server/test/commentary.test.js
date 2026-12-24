@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkLines, commentaryPrompt } from '../src/ai/commentaryRequest.js';
-import { checkLine } from '../src/domain/checkLine.js';
+import { checkLine, refusal } from '../src/domain/checkLine.js';
 import { checkSentence } from '../src/domain/checkSentence.js';
 import { highlightFacts, inningsSummary } from '../src/domain/highlights.js';
 import { commentaryFor, readyLine } from '../src/domain/readyLines.js';
@@ -185,6 +185,42 @@ describe('checking an AI line', () => {
     for (const [made, line] of BAD) assert.ok(!checkLine(line, made), String(line));
   });
 
+  it('refuses invented shots and ways of batting', () => {
+    const lines = [
+      'slashes Solanke away', 'works Solanke away', 'is clipped for a single', 'pushes it for one',
+      'guides it for a single', 'taps a single', 'steers a single', 'whips a single', 'carves a single',
+      'swats a single', 'paddles a single', 'tucks a single away', 'turns it away for one',
+    ];
+    for (const words of lines) assert.ok(!checkLine(`Velkar ${words} off Solanke.`, ONE), words);
+    assert.ok(!checkLine('Solid defence from Velkar against Solanke.', DOT));
+    assert.ok(!checkLine('Solanke traps Velkar with a dot ball.', DOT));
+    assert.ok(!checkLine('OUT! Velkar is caught behind off Solanke.', CAUGHT));
+  });
+
+  it('accepts harmless true wordings', () => {
+    assert.ok(checkLine('CRACKING BOUNDARY! Velkar hits Solanke to the fence.', FOUR));
+    assert.ok(checkLine('FOUR MORE! Velkar smashes Solanke to the rope.', FOUR));
+    assert.ok(!checkLine('SIX! Velkar smashes Solanke to the rope.', SIX));
+    assert.ok(checkLine('A dot ball bowled by Solanke to Velkar.', DOT));
+    assert.ok(checkLine('Velkar gets zero runs from Solanke.', DOT) === false); // "gets"
+    assert.ok(checkLine('Solanke keeps Velkar to zero runs.', DOT));
+    assert.ok(!checkLine('A dot ball and Velkar is bowled.', DOT));
+  });
+
+  it('does not give the batter the runs of a wide', () => {
+    assert.ok(checkLine('Solanke strays wide and gives away a free run.', WIDE));
+    assert.ok(!checkLine('A wide from Solanke gifts Velkar a run.', WIDE));
+    assert.ok(!checkLine('Solanke bowls a wide, extra run to Velkar.', WIDE));
+  });
+
+  it('says which word was wrong', () => {
+    assert.deepEqual(refusal('Velkar pushes Solanke for one.', ONE), { why: 'invented detail', word: 'pushes' });
+    assert.deepEqual(refusal('Velkar takes two off Solanke.', ONE), { why: 'number', word: 'two' });
+    assert.deepEqual(refusal('Velkar takes one off Morrow.', ONE), { why: 'name', word: 'morrow' });
+    assert.deepEqual(refusal('Velkar is caught off Solanke.', DOT), { why: 'event', word: 'caught' });
+    assert.equal(refusal('Velkar takes one off Solanke.', ONE), null);
+  });
+
   it('does not mistake one word for another', () => {
     assert.ok(checkLine('Solanke bowls, Velkar is without a run.', DOT)); // bowls, without
     assert.ok(checkLine('Six! Velkar strikes it from the 4.2 ball.', SIX));
@@ -210,16 +246,25 @@ describe('checking an AI line', () => {
 
   it('sends the model only this innings, ball by ball', () => {
     const prompt = commentaryPrompt([DOT, RUN_OUT], highlightFacts([DOT, RUN_OUT]));
-    assert.match(prompt, /Never say where the ball goes, and never say an over starts or ends\./);
+    assert.match(prompt, /Never say where the ball goes/);
+    assert.match(prompt, /never write: start, begin/);
     const data = JSON.parse(prompt.split('BALLS: ')[1].split('\n')[0]);
     assert.deepEqual(data, [
-      { i: 0, over: '4.2', batter: 'Arin Velkar', bowler: 'Hriday Solanke', happened: 'dot ball, no run' },
+      {
+        i: 0,
+        over: '4.2',
+        batter: 'Arin Velkar',
+        bowler: 'Hriday Solanke',
+        happened: 'dot ball, no run',
+        startWith: "the batter's surname",
+      },
       {
         i: 1,
         over: '4.2',
         batter: 'Arin Velkar',
         bowler: 'Hriday Solanke',
         happened: 'WICKET: Bodhi Sunvani is out, run out; 1 run off the bat',
+        startWith: "the bowler's surname",
       },
     ]);
   });

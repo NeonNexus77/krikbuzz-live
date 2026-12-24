@@ -23,33 +23,52 @@ function happened(ball) {
 }
 
 // The examples name real players; a line copied from them is still checked
-// against its own ball, like any other.
-const RULES = `You are a lively TV cricket commentator. The teams are invented.
+// against its own ball, like any other. The banned words are the ones the
+// checker refuses most often.
+export const LINE_RULES = `You are a lively TV cricket commentator. The teams are invented.
 For every ball in BALLS write one exciting sentence in English, 6 to 16 words, and give it the same "i".
-Vary the sentences: do not start two lines in a row the same way, use many different verbs and moods, and let wickets, fours and sixes sound big. Sometimes use only the surname.
-Good examples of style:
-- six: "SIX! Velkar launches Ketkar for a massive maximum!"
-- four: "Cracking boundary! Sunvani smashes four off Morrow."
-- dot: "A dot ball, Ketkar keeps Velkar quiet."
-- one run: "Quick single for Torvik, who keeps the scoreboard moving."
+Make the lines sound different from each other, and start each line with what its "startWith" says. Mostly use only surnames, and never write "the batter" or "the bowler". Never write "to" before the bowler's name. Let wickets, fours and sixes sound big.
+Never write the same sentence pattern more than twice. The examples only show the style: do not keep copying them.
+- six: "SIX! Velkar launches Ketkar for a massive maximum!" / "That is huge from Velkar, six off Ketkar!"
+- four: "Cracking boundary! Sunvani smashes four off Morrow." / "Four more! Morrow is made to pay by Sunvani."
+- dot: "A dot ball, Ketkar keeps Velkar quiet." / "Nothing doing for Sunvani as Duvane holds firm." / "Morrow gives nothing away to Torvik."
+- one run: "Quick single for Torvik, who keeps the scoreboard moving." / "Just the one for Torvik against Morrow." / "Morrow to Torvik, and they settle for one."
 - wicket: "GONE! Morrow strikes and Sunvani has to walk, caught!"
 - wide: "Oh dear, Ketkar strays wide and gives away a free run."
 Use only the data of that ball. Name only its batter, bowler and the player who is out.
-Never mention the type of shot or delivery, its direction, fielders, the crowd, the weather, other balls (no "another", "again", "finally"), history, milestones, the score, the target or the innings.
-Never say where the ball goes, and never say an over starts or ends.
-Also write "highlights": one sentence for each of the 3 sentences in FACTS, in the same order. Reword it only slightly, keep every name and number in the same order, and add nothing.
+Verbs for runs: takes, picks up, adds, collects. For a four or six also: hits, smashes, cracks, launches, blasts, thumps, slams.
+You do not know how the ball was bowled or played, so never write: push, clip, slash, work, guide, tap, steer, whip, carve, swat, paddle, tuck, turn, nudge, punch, drive, cut, pull, sweep, flick, hook, loft, block, defend, beat, miss, edge.
+Also never write: start, begin, open, end, finish, complete, wrap, close, again, another, once more, still, finally, not, cannot, denies.
+For a dot ball never write "runs", "finds", "gets" or "traps".
+Wides, no-balls, byes and leg byes are extras, not the batter's runs: never say a wide gives the batter a run.
+Never say where the ball goes (no stands, crowd, gap or field), and never mention fielders, the weather, other balls, history, milestones, the score, the target, the innings or the match.
 Use no markup and no emoji.`;
 
+const HIGHLIGHT_RULE = `Also write "highlights": one sentence for each of the 3 sentences in FACTS, in the same order. Reword it only slightly, keep every name and number in the same order, and add nothing.`;
+
+// Asked of the balls in turn: left to itself the model writes nearly every
+// single and dot ball the same way.
+const STARTS = [
+  "the batter's surname",
+  "the bowler's surname",
+  'a short cry that suits this ball (no praise for the bowler after a wide, nothing "big" for 1 to 3 runs)',
+  'what happened, such as "Just one", "A dot" or "Four"',
+];
+
+// The balls as the model sees them; "i" is the ball's place in the innings.
+export const ballData = (ball, i) => ({
+  i,
+  over: `${ball.over}.${ball.ball}`,
+  batter: ball.batter,
+  bowler: ball.bowler,
+  happened: happened(ball),
+  startWith: STARTS[i % STARTS.length],
+});
+
 export function commentaryPrompt(balls, facts) {
-  const data = balls.map((ball, i) => ({
-    i,
-    over: `${ball.over}.${ball.ball}`,
-    batter: ball.batter,
-    bowler: ball.bowler,
-    happened: happened(ball),
-  }));
+  const data = JSON.stringify(balls.map(ballData));
   const sentences = facts.map((fact) => fact.sentence);
-  return `${RULES}\n\nBALLS: ${JSON.stringify(data)}\n\nFACTS: ${JSON.stringify(sentences)}`;
+  return `${LINE_RULES}\n${HIGHLIGHT_RULE}\n\nBALLS: ${data}\n\nFACTS: ${JSON.stringify(sentences)}`;
 }
 
 export const COMMENTARY_SCHEMA = {
@@ -69,8 +88,8 @@ export const COMMENTARY_SCHEMA = {
 };
 
 // Asks each model in turn until one gives a usable answer. Returns { lines,
-// highlights, reasons, answer }, or null if none did. A line or highlight that
-// is refused is null.
+// highlights, reasons, answer, ask }, or null if none did. A line or highlight
+// that is refused is null. "ask" is the model that answered.
 export async function requestInnings(models, balls, options) {
   const facts = highlightFacts(balls);
   const prompt = commentaryPrompt(balls, facts);
@@ -79,7 +98,8 @@ export async function requestInnings(models, balls, options) {
     const answer = await ask(prompt, COMMENTARY_SCHEMA, options);
     const { lines, reasons } = checkLines(answer, balls);
     if (!lines.some(Boolean)) continue; // this model failed: try the backup
-    return { lines, highlights: checkHighlights(answer.highlights, facts), reasons, answer };
+    const highlights = checkHighlights(answer.highlights, facts);
+    return { lines, highlights, reasons, answer, ask };
   }
   return null;
 }

@@ -10,7 +10,7 @@ import { createPool } from '../src/db/pool.js';
 import { createSummaryUpdates } from '../src/live/summaryUpdates.js';
 import { createEngine } from '../src/sim/engine.js';
 import { loadPrepared, prepareInnings } from '../src/sim/preparedInnings.js';
-import { commentaryAnswer, hangs, promptOf, says, startFakeGoogle, status, writesCommentary } from './fakeGoogle.js';
+import { answers, commentaryAnswer, hangs, promptOf, says, startFakeGoogle, status, writesCommentary } from './fakeGoogle.js';
 import { JWT_SECRET, listen, openTestDatabase } from './helpers.js';
 import { startLive, until } from './liveHelpers.js';
 import { scriptGame } from './scripted.js';
@@ -92,7 +92,9 @@ describe('the commentary writer', () => {
   });
 
   it('keeps the good lines and uses ready-made ones for the rest', async () => {
+    let calls = 0;
     const partly = async (prompt) => {
+      if ((calls += 1) > 1) return null; // the second try fails
       const { lines } = commentaryAnswer(prompt);
       lines[0].line = 'A huge six into the crowd!';
       lines.splice(1, 1); // a missing one
@@ -108,6 +110,125 @@ describe('the commentary writer', () => {
     assert.ok(balls.every((b) => b.commentary));
     assert.deepEqual((await rows())[0].highlights, [null, null, null]);
     assert.doesNotMatch(logged(), /crowd|Lovely/);
+  });
+
+  // The indexes of the balls a second request asks about.
+  const askedAgain = (prompt) => JSON.parse(prompt.split('BALLS: ')[1]);
+  const BAD_LINE = 'A huge six into the crowd!';
+  // Right but for three balls: one invented, one missing, one wrong number.
+  const threeBad = (prompt) => {
+    const answer = commentaryAnswer(prompt);
+    answer.lines[0].line = BAD_LINE;
+    answer.lines[2].line = 'Lovely seventy runs!';
+    answer.lines.splice(1, 1);
+    return answer;
+  };
+
+  it('asks once more, only about the refused balls, and saves what gets fixed', async () => {
+    const prompts = [];
+    let savedBeforeSecond;
+    const model = async (prompt) => {
+      prompts.push(prompt);
+      if (prompts.length === 1) return threeBad(prompt);
+      savedBeforeSecond = (await rows())[0].lines;
+      const answer = commentaryAnswer(prompt);
+      answer.lines[1].line = BAD_LINE; // ball 1 stays refused
+      answer.lines.push({ i: 5, line: 'Lovely, changed!' }); // was accepted: not to be changed
+      return answer;
+    };
+    await writer({ models: [model] }).lookOnce();
+    const asked = askedAgain(prompts[1]);
+    assert.deepEqual(asked.map((b) => [b.i, b.refused, b.problem]), [
+      [0, BAD_LINE, '"six" is not a number of runs on this ball'],
+      [1, undefined, 'no line was given'],
+      [2, 'Lovely seventy runs!', '"seventy" is not a number of runs on this ball'],
+    ]);
+    // The first answer's lines were there before the second one came.
+    assert.equal(savedBeforeSecond[0], null);
+    assert.ok(savedBeforeSecond[3].startsWith('Lovely'));
+    const [first] = await rows();
+    assert.ok(first.lines[0].startsWith('Lovely moment'));
+    assert.equal(first.lines[1], null);
+    assert.ok(first.lines[2].startsWith('Lovely moment'));
+    assert.equal(first.lines[5], savedBeforeSecond[5]);
+    assert.ok(first.highlights.every(Boolean));
+    assert.match(logged(), /second try: 2 of 3 lines corrected/);
+    assert.doesNotMatch(logged(), /Lovely|crowd|seventy|Velkar|secret-key/);
+  });
+
+  it('keeps the first lines when the second try gives nothing', async () => {
+    const seconds = [
+      answers({ lines: [] }),
+      answers({ lines: [{ i: 0, line: BAD_LINE }] }),
+      says('this is not JSON'),
+      status(500),
+      hangs,
+    ];
+    for (const second of seconds) {
+      await pool.query('UPDATE prepared_innings SET lines = NULL, claimed_at = NULL, ai_tries = 0');
+      fake.requests = [];
+      fake.respond = (res, request) =>
+        fake.requests.length === 1
+          ? answers(threeBad(promptOf(request)))(res)
+          : second(res, request);
+      await writer({ models: googleModels(), timeoutMs: 300 }).lookOnce();
+      assert.equal(fake.requests.length, 2, String(second));
+      const [first] = await rows();
+      assert.deepEqual(first.lines.slice(0, 3), [null, null, null], String(second));
+      assert.ok(first.lines.slice(3).every(Boolean), String(second));
+    }
+  });
+
+  it('corrects with the main model in every other innings, else the backup', async () => {
+    const calls = [];
+    const stub = (name, answersFirst) => async (prompt) => {
+      const again = !prompt.includes('FACTS: ');
+      calls.push(`${name}${again ? ' again' : ''}`);
+      if (again) return null;
+      return answersFirst ? threeBad(prompt) : null;
+    };
+    const both = writer({ models: [stub('main', true), stub('backup', true)] });
+    await both.lookOnce(); // innings 1
+    await engine.bowlNextBall(); // the next innings gets prepared
+    await both.lookOnce(); // innings 2
+    assert.deepEqual(calls, ['main', 'main again', 'main', 'backup again']);
+    // When the backup had to write an innings, it also corrects it.
+    calls.length = 0;
+    await pool.query('UPDATE prepared_innings SET lines = NULL, claimed_at = NULL, ai_tries = 0');
+    await writer({ models: [stub('main', false), stub('backup', true)] }).lookOnce();
+    assert.deepEqual(calls, ['main', 'backup', 'backup again']);
+  });
+
+  it('saves nothing more once the innings was remade between the two tries', async () => {
+    let calls = 0;
+    const model = async (prompt) => {
+      if ((calls += 1) === 1) return threeBad(prompt);
+      await prepareInnings(pool, { matchId: 'demo', round: 4, innings: 1, random: seededRandom(99) });
+      return commentaryAnswer(prompt);
+    };
+    await writer({ models: [model] }).lookOnce();
+    assert.equal(calls, 2);
+    assert.deepEqual([(await rows())[0].lines, (await rows())[0].highlights], [null, null]);
+  });
+
+  it('keeps the first lines through a shutdown during the second try', async () => {
+    fake.respond = (res, request) =>
+      fake.requests.length === 1 ? answers(threeBad(promptOf(request)))(res) : hangs();
+    const commentator = writer({ models: googleModels(), lookMs: 10 });
+    commentator.start();
+    await until(() => fake.requests.length === 2);
+    for (let i = 0; i < 5; i += 1) {
+      const started = Date.now();
+      const ball = await engine.bowlNextBall();
+      assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+      assert.equal(ball.commentaryBy, i < 3 ? 'ready-made' : 'ai');
+    }
+    const started = Date.now();
+    await commentator.stop();
+    assert.ok(Date.now() - started < 1000);
+    const [first] = await rows();
+    assert.ok(first.lines.slice(3).every(Boolean));
+    assert.ok(first.highlights.every(Boolean));
   });
 
   it('tries the backup model when the first one fails in any way', async () => {

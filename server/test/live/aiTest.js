@@ -3,9 +3,12 @@
 //   npm run test:ai     (needs GEMINI_API_KEY in .env or the environment)
 // It never prints the key. It uses a few calls of the day's free limits.
 import { answerQuestion } from '../../src/ai/answerQuestion.js';
+import { correctLines } from '../../src/ai/commentaryCorrection.js';
 import { requestInnings } from '../../src/ai/commentaryRequest.js';
 import { createAskModel, createCommentaryModels } from '../../src/ai/models.js';
+import { refusal } from '../../src/domain/checkLine.js';
 import { highlightFacts } from '../../src/domain/highlights.js';
+import { withoutNames } from '../../src/domain/names.js';
 import { simulateInnings } from '../../src/domain/simulateInnings.js';
 import { TEAMS } from '../../src/domain/teams.js';
 import { createGemma } from '../../src/moderation/gemma.js';
@@ -49,26 +52,50 @@ for (const message of MESSAGES) {
 console.log('\n--- Commentary for one innings ---');
 const [home, away] = TEAMS;
 const first = simulateInnings({ battingTeam: home, bowlingTeam: away, random });
-const { value: result, ms } = await timed(() =>
-  requestInnings(createCommentaryModels({ apiKey }), first, { timeoutMs: 60_000 }),
-);
+const models = createCommentaryModels({ apiKey });
+const { value: result, ms } = await timed(() => requestInnings(models, first, { timeoutMs: 60_000 }));
 if (!result) {
   console.log(`No usable answer after ${ms} ms`);
 } else {
-  const accepted = result.lines.filter(Boolean).length;
-  console.log(`${accepted} accepted, ${first.length - accepted} rejected, ${ms} ms`);
-  console.log('Reasons for rejection:', result.reasons);
-  console.log('Some accepted lines:');
-  for (const line of result.lines.filter(Boolean).slice(0, 8)) console.log(`  ${line}`);
-  console.log('Some rejected or missing lines:');
-  const refused = (result.answer.lines ?? []).filter((item) => result.lines[item.i] === null);
-  for (const item of refused.slice(0, 8)) {
-    const { batter, bowler, batterRuns, extras, extraType, wicket } = first[item.i];
-    const what = JSON.stringify({ batter, bowler, batterRuns, extras, extraType, wicket });
-    console.log(`  ${item.line}\n      ball: ${what}`);
+  await report(first, result, ms);
+}
+
+async function report(balls, result, ms) {
+  const count = (lines) => `${lines.filter(Boolean).length} of ${balls.length} accepted`;
+  console.log(`First try: ${count(result.lines)}, ${ms} ms. Refused:`, result.reasons);
+
+  // The second try, asked of the model the app asks in a match's first innings.
+  let second = null;
+  const ask = async (...args) => (second = await result.ask(...args));
+  let lines = result.lines;
+  if (lines.some((line) => !line)) {
+    const retry = await timed(() => correctLines(ask, balls, result, { timeoutMs: 60_000 }));
+    lines = retry.value.lines;
+    console.log(`Second try: ${count(lines)}, ${retry.ms} ms`);
   }
+
+  const accepted = lines.filter(Boolean);
+  // Lines that differ only in their names count as the same pattern.
+  const patterns = accepted.map((line) => withoutNames(line));
+  const repeated = patterns.filter((p) => patterns.indexOf(p) !== patterns.lastIndexOf(p));
+  console.log(`${repeated.length} of the accepted lines share their pattern with another`);
+  console.log('Some accepted lines:');
+  for (let i = 0; i < accepted.length; i += 8) console.log(`  ${accepted[i]}`);
+
+  console.log('Lines still refused or missing:');
+  for (const [i, ball] of balls.entries()) {
+    if (lines[i]) continue;
+    const { batter, bowler, batterRuns, extras, extraType, wicket } = ball;
+    const line =
+      second?.lines?.find((item) => item.i === i)?.line ??
+      result.answer.lines.find((item) => item.i === i)?.line;
+    const why = line === undefined ? 'missing' : Object.values(refusal(line, ball) ?? {}).join(' ');
+    console.log(`  ${line ?? '(no line)'}  [${why}]`);
+    console.log(`      ball: ${JSON.stringify({ batter, bowler, batterRuns, extras, extraType, wicket })}`);
+  }
+
   console.log('Highlights (ours, then the AI):');
-  highlightFacts(first).forEach((fact, i) => {
+  highlightFacts(balls).forEach((fact, i) => {
     const verdict = result.highlights[i] ? 'accepted' : 'rejected';
     console.log(`  ${fact.sentence}\n    ${verdict}: ${result.answer.highlights?.[i]}`);
   });

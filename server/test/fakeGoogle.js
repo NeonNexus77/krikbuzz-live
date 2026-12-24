@@ -36,7 +36,8 @@ export const promptOf = (request) => request.body.contents[0].parts[0].text;
 // A good answer to the commentary request. Every line starts with "Lovely", so
 // a test can see where the AI's words turn up.
 export function commentaryAnswer(prompt) {
-  const [balls, facts] = prompt.split('BALLS: ')[1].split('\n\nFACTS: ').map((t) => JSON.parse(t));
+  // The second try has no FACTS.
+  const [balls, facts = []] = prompt.split('BALLS: ')[1].split('\n\nFACTS: ').map((t) => JSON.parse(t));
   const lines = balls.map(({ i, batter, bowler, happened }) => {
     const out = /WICKET: (.+?) is out/.exec(happened)?.[1];
     // The checker wants byes to be called byes.

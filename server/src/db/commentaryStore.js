@@ -25,13 +25,14 @@ export async function claimInnings(db, { matchId, round, innings, claimId }) {
 }
 
 // Saves only if the claim is still ours. A remade innings has no claim, so an
-// answer about its old balls is thrown away. Nothing is sent back.
+// answer about its old balls is thrown away. Only says whether it was saved.
 export async function saveLines(db, { matchId, round, innings, claimId, lines, highlights }) {
-  await db.query(
+  const { rowCount } = await db.query(
     `UPDATE prepared_innings SET lines = $5, highlights = $6
      WHERE match_id = $1 AND round = $2 AND innings = $3 AND claim_id = $4`,
     [matchId, round, innings, claimId, JSON.stringify(lines), JSON.stringify(highlights)],
   );
+  return rowCount === 1;
 }
 
 export async function releaseInnings(db, { matchId, round, innings, claimId, countTry }) {
