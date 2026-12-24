@@ -16,7 +16,8 @@ const RETRY_AFTER_MS = 200;
 // is not clear. Returns that, or null if there is no usable answer. The log says
 // which kind of failure it was, never the text, the answer or the key.
 // "takeTurn" counts one more call against our limits, and says if it may be made.
-export async function callGoogle({ url, apiKey, prompt, settings, read, takeTurn, timeoutMs, signal }) {
+// "parts" is anything sent besides the prompt, such as a recording.
+export async function callGoogle({ url, apiKey, prompt, parts = [], settings, read, takeTurn, timeoutMs, signal }) {
   // One limit for everything: both tries, the wait between them and the reading.
   const tooSlow = AbortSignal.timeout(timeoutMs);
   // "signal" lets a shutdown stop the call.
@@ -26,7 +27,7 @@ export async function callGoogle({ url, apiKey, prompt, settings, read, takeTurn
     // The key goes in a header, so it never shows up in an address or a log.
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [{ role: 'user', parts: [{ text: prompt }, ...parts] }],
       generationConfig: { ...settings, thinkingConfig: LITTLE_THINKING },
     }),
     redirect: 'error', // never send the key on to another address

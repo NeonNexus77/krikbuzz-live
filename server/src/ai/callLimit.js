@@ -13,7 +13,7 @@ export function createCallLimit({ perMinute, perDay, now = Date.now }) {
   let day = '';
   let callsToday = 0;
 
-  return function takeTurn() {
+  function takeTurn() {
     const time = now();
     const today = pacificDay(time);
     if (today !== day) {
@@ -25,5 +25,21 @@ export function createCallLimit({ perMinute, perDay, now = Date.now }) {
     lastMinute.push(time);
     callsToday += 1;
     return true;
-  };
+  }
+  takeTurn.dayUsedUp = () => pacificDay(now()) === day && callsToday >= perDay;
+  return takeTurn;
+}
+
+const pacificClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Los_Angeles',
+  hourCycle: 'h23',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+// How long until the daily limits start again (an hour out on two days a year).
+export function secondsToNextDay(time) {
+  const [hour, minute, second] = pacificClock.format(time).split(':').map(Number);
+  return 24 * 3600 - (hour * 3600 + minute * 60 + second);
 }

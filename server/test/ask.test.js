@@ -463,3 +463,33 @@ describe('ask: the address', () => {
     assert.equal(String(logs.flatMap((log) => log.mock.calls.map((c) => c.arguments))), '');
   });
 });
+
+describe('ask: things speech recognition gets wrong, and innings and overs', () => {
+  it('reads "ends" and "rounds" after "how many" as runs', async () => {
+    for (const word of ['ends', 'rounds']) {
+      assert.equal((await ask(`how many ${word} has Velkar scored`)).stat, 'playerBatting', word);
+    }
+    assert.equal((await ask('how many ends does code')).answer, REFUSAL);
+  });
+
+  it('says which innings it is', async () => {
+    for (const question of [
+      'is this the first or second innings?', 'which innings is it', 'this is first inning or second inning',
+      'kaunsi innings', 'which innings is this',
+    ]) {
+      assert.equal((await ask(question)).answer, 'This is the first innings: Neon Otters are batting.', question);
+    }
+    assert.match((await ask('which innings', CHASING)).answer, /second innings: Copper Comets/);
+    assert.match((await ask('which innings', FIRST)).answer, /innings break/);
+    assert.match((await ask('which innings', DONE)).answer, /finished/);
+    assert.equal((await ask('which innings did Kohli play')).answer, REFUSAL);
+  });
+
+  it('says how many overs have passed, and still refuses the net run rate', async () => {
+    for (const question of ['how many overs passed', 'how many overs are done', 'how many overs have gone']) {
+      assert.match((await ask(question)).answer, /in 2\.0 overs/, question);
+    }
+    assert.equal((await ask('how many overs has Morrow bowled')).stat, 'playerBowling');
+    assert.equal((await ask('what is the net run rate')).answer, REFUSAL);
+  });
+});

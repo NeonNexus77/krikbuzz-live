@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { AiMark } from '../parts/BallFeed.jsx';
 import { MicIcon, SpeakerIcon } from '../voice/icons.jsx';
+import { googlePaused, pauseGoogle } from '../voice/fallback.js';
 import { canSpeak, speak, stopSpeaking, unlockSpeech } from '../voice/speak.js';
+import { canRecord, useRecorder } from '../voice/useRecorder.js';
 import { useVoiceQuestion } from '../voice/useVoiceQuestion.js';
+import { errorText } from '../voice/voiceText.js';
 
 const EXAMPLES = ['What is the score?', 'Who is the top scorer?', 'Who is batting now?', 'Who has the most wickets?'];
 
@@ -12,7 +15,12 @@ const EXAMPLES = ['What is the score?', 'Who is the top scorer?', 'Who is battin
 export default function AskTab({ answers, setAnswers, waiting, setWaiting, question, setQuestion }) {
   const [problem, setProblem] = useState('');
   const [reading, setReading] = useState(null); // which answer is being read
-  const voice = useVoiceQuestion();
+  const [working, setWorking] = useState(false); // a recording is on its way
+  const voice = useVoiceQuestion(); // the browser's own recognition: the fallback
+  const recorder = useRecorder();
+  // What the next tap will use. Google hears our invented names far better.
+  const withGoogle = canRecord() && (!googlePaused() || !voice.supported);
+  const listening = recorder.recording || voice.listening;
   const here = useRef(false); // is this tab still on the screen?
 
   function quiet() {
@@ -31,6 +39,7 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
     here.current = true;
     const onHide = () => {
       if (!document.hidden) return;
+      recorder.cancel();
       voice.cancel();
       quiet();
     };
@@ -42,19 +51,24 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
     };
   }, []);
 
+  function addAnswer(asked, reply, spoken) {
+    const id = answers.length + 1;
+    setAnswers((old) => [{ question: asked, ...reply }, ...old]);
+    if (spoken && here.current && !document.hidden) readAloud(reply.answer, id);
+  }
+
   // "spoken" is true for a question asked by voice: only its answer is read out.
   async function ask(text, spoken = false) {
     if (!text.trim() || waiting) return;
+    recorder.cancel();
     voice.cancel();
     quiet();
     setWaiting(true);
     setProblem('');
     try {
       const reply = await api('/matches/demo/ask', { method: 'POST', body: { question: text } });
-      const id = answers.length + 1;
-      setAnswers((old) => [{ question: text, ...reply }, ...old]);
+      addAnswer(text, reply, spoken);
       setQuestion('');
-      if (spoken && here.current && !document.hidden) readAloud(reply.answer, id);
     } catch (err) {
       const wait = err.status === 429 && err.retryAfter ? ` Try again in ${err.retryAfter} seconds.` : '';
       setProblem(err.message + (wait && `.${wait}`));
@@ -63,12 +77,50 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
     }
   }
 
+  // The server has Google write the recording down, then answers it.
+  async function askRecording(recorded) {
+    setWaiting(true);
+    setWorking(true);
+    try {
+      const wav = await recorded;
+      if (!wav) return setProblem('I did not hear a question.');
+      if (!here.current || document.hidden) return;
+      const { heard, ...reply } = await api('/matches/demo/ask/voice', {
+        method: 'POST',
+        body: wav,
+        timeoutMs: 20_000, // the server may need Google three times
+      });
+      addAnswer(heard, reply, true);
+    } catch (err) {
+      if (err.status === 422) return setProblem(err.message);
+      voiceFailed(err);
+    } finally {
+      setWaiting(false);
+      setWorking(false);
+    }
+  }
+
+  function voiceFailed(err) {
+    pauseGoogle(err);
+    setProblem(
+      voice.supported
+        ? 'Please say it again: tap the microphone.'
+        : 'Voice is not working just now. Please type your question.',
+    );
+  }
+
   function tapMicrophone() {
+    if (recorder.recording) return recorder.stop();
     if (voice.listening) return voice.stop();
     quiet();
     unlockSpeech();
     setProblem('');
-    voice.start(setQuestion, (text) => ask(text, true));
+    if (!withGoogle) return voice.start(setQuestion, (text) => ask(text, true));
+    voice.cancel(); // clears an old message of the browser's recognition
+    recorder.start(askRecording, (kind) => {
+      if (kind === 'other') voiceFailed({});
+      else setProblem(errorText(kind));
+    });
   }
 
   return (
@@ -93,12 +145,12 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
           autoComplete="off"
           onChange={(e) => setQuestion(e.target.value)}
         />
-        {voice.supported && (
+        {(canRecord() || voice.supported) && (
           <button
             type="button"
-            className={voice.listening ? 'mic on' : 'mic'}
+            className={listening ? 'mic on' : 'mic'}
             aria-label="Ask by voice"
-            aria-pressed={voice.listening}
+            aria-pressed={listening}
             disabled={waiting}
             onClick={tapMicrophone}
           >
@@ -109,13 +161,16 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
           Ask
         </button>
       </form>
-      {voice.supported && (
+      {(canRecord() || voice.supported) && (
         <>
           <p role="status" className="listening">
-            {voice.listening && 'Listening… Tap the microphone to stop.'}
+            {listening && 'Listening… Tap the microphone to stop.'}
+            {working && 'Working out what you said…'}
           </p>
           <p className="quiet voice-note">
-            Your browser turns speech into text, and may send the audio to its maker to do so.
+            {withGoogle
+              ? 'Your voice goes to Google to be turned into text. We do not keep it.'
+              : 'Your browser turns speech into text, and may send the audio to its maker to do so.'}
           </p>
         </>
       )}
@@ -123,7 +178,7 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
         {problem || voice.error}
       </p>
       <div aria-live="polite">
-        {waiting && <p className="notice">Looking at the match…</p>}
+        {waiting && !working && <p className="notice">Looking at the match…</p>}
         <ul className="answers">
           {answers.map((item, i) => {
             const id = answers.length - i;

@@ -21,6 +21,8 @@ const COMMON = new Set([
     history ever career record season predict chance odds think going gonna likely`),
 ]);
 
+export const isOrdinary = (word) => COMMON.has(word) || /\d/.test(word);
+
 // How many letters may be wrong. Short names have to be exact.
 const allowed = (length) => (length <= 5 ? 0 : length <= 7 ? 1 : 2);
 
@@ -73,8 +75,6 @@ export function closestNames(question, teams) {
     start: match.index,
     end: match.index + match[1].length,
   }));
-  const ordinary = (word) => COMMON.has(word) || /\d/.test(word);
-
   const fixes = [];
   let choices = null;
   for (let i = 0; i < found.length; i += 1) {
@@ -82,19 +82,19 @@ export function closestNames(question, teams) {
     for (let size = 3; size >= 1; size -= 1) {
       const part = found.slice(i, i + size);
       const words = part.map((p) => p.word);
-      if (part.length < size || words.every(ordinary)) continue;
+      if (part.length < size || words.every(isOrdinary)) continue;
       const [first, ...others] = closest(words, forms);
       if (!first || first.distance > allowed(first.length)) continue;
       // An ordinary word belongs to a name only if the pieces spell it exactly,
       // as in "Varad kar".
-      if (first.distance > 0 && words.some(ordinary)) continue;
+      if (first.distance > 0 && words.some(isOrdinary)) continue;
 
       // Anything but a name written the normal way is put right.
       if (first.distance > 0 || !NAMES.has(words.join(' '))) {
         // An unknown word beside it is probably the rest of someone else's
         // name ("Ishan Kishan"), so then nothing is guessed at all.
         const beside = [found[i - 1], found[i + size]].filter(Boolean);
-        if (beside.some(({ word }) => !ordinary(word) && !NAMES.has(word))) return null;
+        if (beside.some(({ word }) => !isOrdinary(word) && !NAMES.has(word))) return null;
         // Other names that are nearly as close, and close for their length.
         const rivals = others.filter(
           (o) => o.distance <= first.distance + 1 && o.distance <= Math.floor(o.length / 3),

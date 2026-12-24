@@ -51,7 +51,7 @@ export function createCommentator({ pool, models, lookMs = LOOK_MS, timeoutMs = 
 
   // Which model corrects. An innings takes about 312 s, so about 277 a day. The
   // main model has about 200 of its 480 calls a day to spare, and the backup
-  // (280 a day) must keep some for when the main one fails. So each corrects
+  // (180 a day) must keep some for when the main one fails. So each corrects
   // every other innings, and the backup corrects its own answers.
   function correctorFor(claim, ask) {
     return ask === models[0] && claim.innings === 1 ? models[0] : models.at(-1);

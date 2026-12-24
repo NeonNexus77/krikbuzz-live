@@ -157,7 +157,7 @@ describe('calling Gemini', () => {
     let time = Date.parse('2026-12-01T08:00:00Z'); // midnight in California
     const now = () => time;
     const [first, backup] = createCommentaryModels({ apiKey: KEY, now });
-    const limits = [[first, 480], [backup, 280], [createAskModel({ apiKey: KEY, now }), 200]];
+    const limits = [[first, 480], [backup, 180], [createAskModel({ apiKey: KEY, now }), 200]];
     for (const [model, perDay] of limits) {
       time = Date.parse('2026-12-01T08:00:00Z');
       for (let i = 0; i < 10; i += 1) assert.ok(await model('x', SCHEMA));

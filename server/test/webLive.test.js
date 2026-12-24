@@ -13,6 +13,10 @@ import {
 } from '../../web/src/live/liveState.js';
 import { atCrease, chip, feedItems, lockedOver, openOver, pickState, stillOpen } from '../../web/src/live/overInfo.js';
 import { parseRoute } from '../../web/src/useHashRoute.js';
+import { isGoodWav } from '../src/domain/wav.js';
+import { googlePaused, pauseGoogle } from '../../web/src/voice/fallback.js';
+import { createSilenceCheck } from '../../web/src/voice/silence.js';
+import { wavFile } from '../../web/src/voice/wav.js';
 import { chooseVoice } from '../../web/src/voice/speak.js';
 import { errorText, heardText, SPOKEN_LIMIT } from '../../web/src/voice/voiceText.js';
 import { scriptBalls } from './scripted.js';
@@ -314,5 +318,35 @@ describe('website: voice', () => {
     assert.equal(chooseVoice([us, india]), india);
     assert.equal(chooseVoice([us]), null);
     assert.equal(chooseVoice([]), null);
+  });
+});
+
+describe('website: recording a question', () => {
+  it('makes a WAV file the server accepts', () => {
+    const file = Buffer.from(wavFile(new Float32Array(16_000).fill(2)));
+    assert.ok(isGoodWav(file));
+    assert.equal(file.length, 32_044);
+    assert.equal(file.readInt16LE(44), 32_767); // too loud is cut, not wrapped
+  });
+
+  it('stops after a silence once something was said, or after 8 seconds', () => {
+    const check = createSilenceCheck();
+    assert.deepEqual(check(0.001, 100), { heard: false, stop: false });
+    assert.deepEqual(check(0.001, 3000), { heard: false, stop: false }); // still waiting
+    assert.deepEqual(check(0.2, 3100), { heard: true, stop: false });
+    assert.equal(check(0.001, 4200).stop, false);
+    assert.equal(check(0.001, 4300).stop, true);
+    const long = createSilenceCheck();
+    long(0.001, 0);
+    assert.equal(long(0.2, 7900).stop, false);
+    assert.equal(long(0.2, 8000).stop, true);
+  });
+
+  it('leaves Google alone for as long as the server said, else a minute', () => {
+    pauseGoogle({}, 1000);
+    assert.equal(googlePaused(60_000), true);
+    assert.equal(googlePaused(61_000), false);
+    pauseGoogle({ retryAfter: 3600 }, 1000);
+    assert.equal(googlePaused(3_000_000), true);
   });
 });

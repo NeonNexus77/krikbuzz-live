@@ -43,6 +43,8 @@ const RULES = [
   rule('lastOver', /(last|previous|pichle|pichhle) over/, 'last previous pichle pichhle over runs run came scored made bane'),
   rule('oversLeft', /(overs?|balls?) (are |is )?(left|remaining|bache|baki|baaki)|(bache|baki|baaki) (overs?|balls?)/,
     'overs over balls ball left remaining bache bachi baki baaki'),
+  rule('score', /overs? (have |has |are )?(passed|done|gone|bowled|completed|finished)/,
+    'overs over passed done gone bowled completed finished score'),
   rule('overRuns', /./, 'over runs run scored score came happened bane made went conceded'),
   rule('playerBowling', /bowl|wicket|figures|overs|concede|\bdid give\b|\bgave\b|\bgiven\b/,
     'bowl bowling bowled wickets wicket take taken took overs concede conceded runs run figures give gave given get got liye how', WHO),
@@ -126,8 +128,22 @@ export function numbersLeft(found) {
 export const playersOf = (teams) =>
   TEAMS.filter((t) => teams.includes(t.name)).flatMap((t) => t.players);
 
+// "Is this the first or second innings?" has both numbers in it, so it is
+// recognised as a whole sentence and in no other way.
+const WHICH_INNINGS =
+  /^\s*(?:(?:is (?:this|it) |this is )?(?:the )?(?:first|1st) (?:innings? )?or (?:the )?(?:second|2nd) innings?|which innings?(?: is (?:it|this|going on)| are we in)?(?: now)?|(?:abhi )?(?:kaunsi|konsi|kaun si) innings?(?: hai| chal rahi hai)?)[\s?.!]*$/i;
+
 // Returns { stat, params }, or null if the question is not fully understood.
 export function keywordStat(question, teams) {
+  if (WHICH_INNINGS.test(question)) return { stat: 'innings', params: {} };
+  const found = matchRules(question, teams);
+  if (found) return found;
+  // "How many ends" and "how many rounds" are how "how many runs" is often heard.
+  const asRuns = question.replace(/\bhow many (ends|rounds)\b/i, 'how many runs');
+  return asRuns === question ? null : matchRules(asRuns, teams);
+}
+
+function matchRules(question, teams) {
   const found = readQuestion(question);
   const [player, ...morePlayers] = found.players;
   const [team, ...moreTeams] = found.teams;

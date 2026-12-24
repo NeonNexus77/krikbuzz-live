@@ -7,13 +7,15 @@ let onExpired = () => {};
 // Called when the server no longer accepts our login.
 export const onLoginExpired = (listener) => (onExpired = listener);
 
-function failure(message, status = 0, retryAfter = 0) {
-  return Object.assign(new Error(message), { status, retryAfter });
+function failure(message, status = 0, retryAfter = 0, code = '') {
+  return Object.assign(new Error(message), { status, retryAfter, code });
 }
 
-export async function api(path, { method = 'GET', body, token } = {}) {
+// "body" is sent as JSON, except a recording (an ArrayBuffer), sent as it is.
+export async function api(path, { method = 'GET', body, token, timeoutMs = TIME_LIMIT_MS } = {}) {
+  const recording = body instanceof ArrayBuffer;
   const headers = {};
-  if (body) headers['content-type'] = 'application/json';
+  if (body) headers['content-type'] = recording ? 'audio/wav' : 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;
 
   let response;
@@ -22,8 +24,8 @@ export async function api(path, { method = 'GET', body, token } = {}) {
     response = await fetch(`/api${path}`, {
       method,
       headers,
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(TIME_LIMIT_MS),
+      body: recording ? body : body && JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     data = await response.json();
   } catch {
@@ -36,5 +38,5 @@ export async function api(path, { method = 'GET', body, token } = {}) {
 
   if (response.status === 401 && token) onExpired();
   const retryAfter = Number(response.headers.get('retry-after')) || 0;
-  throw failure(data.error ?? 'Something went wrong', response.status, retryAfter);
+  throw failure(data.error ?? 'Something went wrong', response.status, retryAfter, data.code);
 }

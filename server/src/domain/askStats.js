@@ -65,6 +65,14 @@ function needText(match) {
   return `${chasers} need ${plural(match.card.runsNeeded, 'more run')} from ${plural(ballsLeft, 'ball')}`;
 }
 
+function whichInnings(match) {
+  const { now, finished, inBreak, chasers } = state(match);
+  if (finished) return 'The match has finished: both innings are over.';
+  if (inBreak) return `It is the innings break: ${chasers} bat next, in the second innings.`;
+  const which = match.card.innings.length === 1 ? 'first' : 'second';
+  return `This is the ${which} innings: ${now.battingTeam} are batting.`;
+}
+
 function result(match) {
   const { now, finished } = state(match);
   if (finished) return `${match.card.result}.`;
@@ -363,6 +371,7 @@ const PLAYER = ['player'];
 
 export const STATS = [
   stat('score', 'the score: runs, wickets and overs', score, SCOPE),
+  stat('innings', 'whether this is the first or second innings', whichInnings, ANY_TEAM),
   stat('result', 'who won, or who is ahead now', result, ANY_TEAM),
   stat('target', 'the target and the runs still needed', target, ANY_TEAM),
   stat('runRate', 'run rate and required rate', rates, SCOPE),

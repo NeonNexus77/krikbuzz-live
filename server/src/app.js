@@ -1,6 +1,6 @@
 import express from 'express';
 import { createAskLimiter } from './ai/askLimiter.js';
-import { createAskModel } from './ai/models.js';
+import { createAskModel, createVoiceModel } from './ai/models.js';
 import { createLoginLimiter } from './auth/loginLimiter.js';
 import { createChatLimiter } from './chat/chatLimiter.js';
 import { createChatRoom } from './chat/chatRoom.js';
@@ -30,6 +30,7 @@ export function createApp({
   chatLimiter = createChatLimiter(),
   askAI = createGemma({ apiKey: config.geminiApiKey }),
   askModel = createAskModel({ apiKey: config.geminiApiKey }),
+  voiceModel = createVoiceModel({ apiKey: config.geminiApiKey }),
   askLimiter = createAskLimiter(),
   webDir, // the built website; the default is dist/
 }) {
@@ -56,7 +57,7 @@ export function createApp({
     createChatRouter({ pool, jwtSecret: config.jwtSecret, recent, chat, chatLimiter, askAI }),
   );
 
-  app.use('/api/matches', createAskRouter({ pool, recent, askModel, askLimiter }));
+  app.use('/api/matches', createAskRouter({ pool, recent, askModel, voiceModel, askLimiter }));
 
   // After the API, so that no file can ever take the place of an API answer.
   app.use(website(webDir));
