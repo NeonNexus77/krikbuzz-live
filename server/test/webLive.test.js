@@ -10,7 +10,7 @@ import {
   socketAddress,
   startState,
 } from '../../web/src/live/liveState.js';
-import { atCrease, chip, feedItems, lockInfo } from '../../web/src/live/overInfo.js';
+import { atCrease, chip, feedItems, hasStarted, lockInfo } from '../../web/src/live/overInfo.js';
 import { parseRoute } from '../../web/src/useHashRoute.js';
 import { scriptBalls } from './scripted.js';
 
@@ -126,6 +126,16 @@ describe('over and prediction details', () => {
     assert.deepEqual([ended.over, ended.text], [2, 'Locks with the next ball']);
     const lastOver = lockInfo(balls(Array.from({ length: 20 }, () => [1])));
     assert.deepEqual([lastOver.innings, lastOver.text], [2, 'Locks when the chase starts']);
+  });
+
+  it('knows when an over has started', () => {
+    const state = { round: 4, balls: balls([[0, 0, 0, 0, 0, 0]]) };
+    const over = (changes) => ({ round: 4, innings: 1, over: 2, ...changes });
+    assert.equal(hasStarted(state, over()), false);
+    assert.equal(hasStarted({ round: 4, balls: balls([[0], [1]]) }, over()), true);
+    assert.equal(hasStarted(state, over({ innings: 2, over: 1 })), false);
+    assert.equal(hasStarted(state, over({ round: 3 })), true); // from an old game
+    assert.equal(hasStarted({ round: 4, balls: [] }, over({ over: 1 })), false);
   });
 
   it('writes extras and wickets on the chips in letters', () => {

@@ -55,6 +55,15 @@ export function lockInfo(balls) {
   return { ...next, left, text };
 }
 
+// Has this over of this game had its first ball?
+export function hasStarted({ round, balls }, over) {
+  if (round !== over.round) return true; // a new game has begun since
+  const last = balls.at(-1);
+  if (!last) return false;
+  if (last.innings !== over.innings) return last.innings > over.innings;
+  return last.over >= over.over;
+}
+
 // The ball-by-ball feed, newest first, with a line after each finished over.
 export function feedItems(balls) {
   const items = [];

@@ -167,6 +167,33 @@ main.with-tabs {
   text-decoration: none;
 }
 
+/* The closed highlights sit on the button row; opened, they take a whole row. */
+.live-bar {
+  margin-top: 8px;
+}
+
+.fold summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fold[open] {
+  flex-basis: 100%;
+}
+
+.fold .panel {
+  margin-block: 8px 0;
+}
+
+.live-bar + .feed {
+  margin-top: 8px;
+}
+
 /* Predict */
 .buckets {
   display: grid;

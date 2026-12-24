@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BUCKETS, CORRECT_POINTS, pointsFor } from '../../../server/src/domain/predictions.js';
 import { api } from '../api.js';
-import { lockInfo } from '../live/overInfo.js';
+import { hasStarted, lockInfo } from '../live/overInfo.js';
 import { ErrorBox, Loading } from '../parts/States.jsx';
 import { useLoad } from '../useLoad.js';
 
@@ -12,7 +12,11 @@ export default function PredictTab({ state, auth, refreshKey }) {
     () => (token ? api('/matches/demo/predictions', { token }) : Promise.resolve({ predictions: [] })),
     `${token} ${state.round} ${state.settledVersion} ${refreshKey}`,
   );
-  const [message, setMessage] = useState('');
+  // "until" is the over whose start makes a "Saved" message old news.
+  const [message, setMessage] = useState({ text: '' });
+  const shownText = message.until && hasStarted(state, message.until) ? '' : message.text;
+  const messageLine = useRef(null);
+  const focusNext = useRef(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState([]); // picks made just now
 
@@ -25,7 +29,7 @@ export default function PredictTab({ state, auth, refreshKey }) {
 
   async function pick(bucket, useToken) {
     setBusy(true);
-    setMessage('');
+    setMessage({ text: '' });
     try {
       const body = { innings: next.innings, over: next.over, bucket };
       const { prediction } = await api('/matches/demo/predictions', {
@@ -34,15 +38,25 @@ export default function PredictTab({ state, auth, refreshKey }) {
         token: useToken,
       });
       setSaved((old) => [prediction, ...old]);
-      setMessage(`Saved: ${bucket} runs in over ${next.over}.`);
+      const until = { round: state.round, innings: next.innings, over: next.over };
+      setMessage({ text: `Saved: ${bucket} runs in over ${next.over}.`, until });
     } catch (err) {
       const locked = err.status === 409 && err.message.includes('started');
-      setMessage(locked ? `Too late: over ${next.over} has just started, so picks are locked.` : err.message);
+      const text = locked ? `Too late: over ${next.over} has just started, so picks are locked.` : err.message;
+      setMessage({ text });
       if (err.status === 409) mine.retry();
     } finally {
+      // The tapped button is now disabled, so it cannot keep the focus.
+      focusNext.current = true;
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!focusNext.current || !shownText) return;
+    focusNext.current = false;
+    messageLine.current.focus();
+  }, [shownText, busy]);
 
   // A logged out fan logs in first, and the pick they tapped is then sent.
   const choose = (bucket) => (token ? pick(bucket, token) : auth.ask((fresh) => pick(bucket, fresh)));
@@ -78,8 +92,8 @@ export default function PredictTab({ state, auth, refreshKey }) {
       ) : (
         <p className="notice">No over is left in this match. Picks open again with the next one.</p>
       )}
-      <p role="status" className="message">
-        {message}
+      <p role="status" className="message" tabIndex="-1" ref={messageLine}>
+        {shownText}
       </p>
       <p className="quiet">
         Right range: {CORRECT_POINTS} points. The range next to it:{' '}

@@ -332,3 +332,9 @@ tr.pinned {
     scroll-behavior: auto !important;
   }
 }
+
+/* The browser's own grey is too faint in the dark theme. */
+input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}

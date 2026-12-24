@@ -4,7 +4,8 @@ import { AiMark } from '../parts/BallFeed.jsx';
 
 const EXAMPLES = ['What is the score?', 'Who is the top scorer?', 'Who is batting now?', 'Who has the most wickets?'];
 
-// "answers" is kept by App, so it survives a change of tab or screen.
+// "answers" is kept by App, so it survives a change of tab, screen or reload.
+// The newest is directly under the input, where it can be seen on a phone.
 export default function AskTab({ answers, setAnswers }) {
   const [question, setQuestion] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -52,13 +53,6 @@ export default function AskTab({ answers, setAnswers }) {
           Ask
         </button>
       </form>
-      <div className="examples">
-        {EXAMPLES.map((text) => (
-          <button key={text} type="button" className="plain" disabled={waiting} onClick={() => ask(text)}>
-            {text}
-          </button>
-        ))}
-      </div>
       <p role="alert" className="problem">
         {problem}
       </p>
@@ -75,6 +69,13 @@ export default function AskTab({ answers, setAnswers }) {
             </li>
           ))}
         </ul>
+      </div>
+      <div className="examples">
+        {EXAMPLES.map((text) => (
+          <button key={text} type="button" className="plain" disabled={waiting} onClick={() => ask(text)}>
+            {text}
+          </button>
+        ))}
       </div>
     </>
   );

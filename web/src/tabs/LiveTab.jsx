@@ -10,21 +10,35 @@ export default function LiveTab({ state, auth }) {
   return (
     <>
       <h2 className="hidden">Live</h2>
-      <div className="row">
+      <div className="row live-bar">
         <button type="button" className="plain" aria-pressed={full} onClick={() => setFull(!full)}>
           {full ? 'Back to ball by ball' : 'Full scorecard'}
         </button>
         {auth.user?.role === 'admin' && <BowlButton token={auth.token} />}
+        {!full && <FoldedHighlights state={state} />}
       </div>
       {full ? (
         <FullScorecard innings={matchScorecard(state.balls).innings} />
       ) : (
-        <>
-          <Highlights summaries={state.summaries} />
-          <BallFeed balls={state.balls} />
-        </>
+        <BallFeed balls={state.balls} />
       )}
     </>
+  );
+}
+
+// Closed while the chase is on, so that the commentary stays on the first
+// screen. Open at the innings break and after the game, when it is the news.
+function FoldedHighlights({ state }) {
+  const { summaries, balls } = state;
+  if (summaries.length === 0) return null;
+  const card = matchScorecard(balls);
+  const pause = Boolean(card.result) || (card.target !== null && card.innings.length === 1);
+  const title = summaries.length === 1 ? `Innings ${summaries[0].innings} highlights` : 'Match highlights';
+  return (
+    <details className="fold" open={pause}>
+      <summary>{title}</summary>
+      <Highlights summaries={summaries} titled={summaries.length > 1} />
+    </details>
   );
 }
 

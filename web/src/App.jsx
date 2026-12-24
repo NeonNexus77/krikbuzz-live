@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import LoginDialog from './auth/LoginDialog.jsx';
 import { useAuth } from './auth/useAuth.js';
 import { useLiveMatch } from './live/useLiveMatch.js';
@@ -7,11 +7,12 @@ import LiveMatchScreen from './screens/LiveMatchScreen.jsx';
 import MatchesScreen from './screens/MatchesScreen.jsx';
 import NotFound from './screens/NotFound.jsx';
 import { useHashRoute } from './useHashRoute.js';
+import { useSessionList } from './useSessionList.js';
 
 export default function App() {
   const route = useHashRoute();
   const auth = useAuth();
-  const [answers, setAnswers] = useState([]); // Ask answers of this visit
+  const [answers, setAnswers] = useSessionList('krikbuzz-answers'); // Ask answers
   const main = useRef(null);
   const screen = route.screen + (route.id ?? '');
   const shown = useRef(screen);

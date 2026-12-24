@@ -87,7 +87,8 @@ function SendBox({ auth, onSent }) {
     try {
       const { message } = await api('/matches/demo/chat', { method: 'POST', body: { text }, token });
       onSent(message);
-      setText('');
+      // Keep anything typed while this one was on its way.
+      setText((now) => (now === text ? '' : now));
     } catch (err) {
       if (err.status === 429) setWait(err.retryAfter || 10);
       else setProblem(err.message); // includes 422, a message that was refused
