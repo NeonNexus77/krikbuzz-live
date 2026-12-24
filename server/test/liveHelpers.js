@@ -22,7 +22,7 @@ export async function until(done, ms = 10_000) {
 // The app, the memory and the WebSocket on a fresh test database.
 // "recentEngine" lets a test announce balls of its own. "appOptions" replaces
 // parts of the app, such as the AI.
-export async function startLive({ recentEngine, pollMs, appOptions, ...options } = {}) {
+export async function startLive({ recentEngine, pollMs = 200, appOptions, ...options } = {}) {
   const pool = await openTestDatabase();
   const engine = createEngine({ pool, random: seededRandom(21) });
   await engine.setUp();

@@ -62,7 +62,8 @@ export async function startTestApp({ trustProxy = 0, loginLimiter } = {}) {
   const engine = createEngine({ pool });
   // Not started here, because most tests need no matches. Those that do create
   // the matches first and then call recent.start().
-  const recent = createRecentBalls({ pool, engine });
+  // The live site checks the database every 5 seconds. Tests need not wait so long.
+  const recent = createRecentBalls({ pool, engine, pollMs: 200 });
   const server = await listen(createApp({ config, pool, loginLimiter, engine, recent }));
   return {
     ...server,

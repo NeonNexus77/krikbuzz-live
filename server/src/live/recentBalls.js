@@ -4,7 +4,7 @@ import { loadGames } from '../db/gameStore.js';
 import { inningsJustEnded } from '../domain/predictions.js';
 import { MATCH_ID } from '../sim/engine.js';
 
-const POLL_MS = 500;
+const POLL_MS = 5_000; // more often would use up the free data limits
 
 // A copy of the previous and current demo game, in seq order with no gaps.
 // It saves the database from sending the same balls to every visitor. The
@@ -53,7 +53,7 @@ export function createRecentBalls({ pool, engine, pollMs = POLL_MS }) {
 
   async function databaseLastSeq() {
     // MATCH_ID is our own constant. Writing it into the text keeps this query,
-    // which runs twice a second, as small as possible.
+    // which runs day and night, as small as possible.
     const { rows } = await pool.query(`SELECT last_seq FROM matches WHERE id = '${MATCH_ID}'`);
     return rows[0]?.last_seq ?? 0;
   }
