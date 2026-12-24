@@ -23,12 +23,14 @@ export async function insertBalls(db, { matchId, round, innings, firstSeq, balls
     runs: ball.runs,
     wicket: ball.wicket,
     legal: ball.legal,
+    commentary: ball.commentary ?? null,
+    commentary_by: ball.commentaryBy ?? null,
   }));
   const columns = Object.keys(rows[0]).join(', ');
   const saved = await db.query(
     `INSERT INTO balls (${columns})
      SELECT ${columns} FROM jsonb_populate_recordset(NULL::balls, $1::jsonb)
-     RETURNING seq, commentary, created_at`,
+     RETURNING seq, created_at`,
     [JSON.stringify(rows)],
   );
   const filledIn = new Map(saved.rows.map((row) => [row.seq, row]));

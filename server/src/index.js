@@ -1,3 +1,5 @@
+import { createCommentator } from './ai/commentator.js';
+import { createCommentaryModels } from './ai/models.js';
 import { createApp } from './app.js';
 import { ensureAdmin } from './auth/admin.js';
 import { createChatRoom } from './chat/chatRoom.js';
@@ -7,6 +9,7 @@ import { createPool } from './db/pool.js';
 import { createLeaderboard } from './live/leaderboardCache.js';
 import { createPredictionUpdates } from './live/predictionUpdates.js';
 import { createRecentBalls } from './live/recentBalls.js';
+import { createSummaryUpdates } from './live/summaryUpdates.js';
 import { createEngine } from './sim/engine.js';
 import { createLoop } from './sim/loop.js';
 import { createLiveServer } from './ws/liveServer.js';
@@ -28,14 +31,20 @@ async function main() {
   const app = createApp({ config, pool, engine, recent, leaderboard, chat });
   const live = createLiveServer({ pool, recent, maxConnections: config.maxWsConnections });
   chat.onMessage((message) => live.broadcast({ type: 'chat', message }));
-  console.log(`AI chat check: ${config.geminiApiKey ? 'on' : 'off'}`);
+  console.log(`AI (chat check, commentary, Ask): ${config.geminiApiKey ? 'on' : 'off'}`);
   // After the live server, so that each ball is sent before what follows it.
   const updates = createPredictionUpdates({ pool, recent, live, leaderboard });
+  const summaries = createSummaryUpdates({ recent, live });
+  // Without a key there is nothing to write: every ball gets a ready-made line.
+  const commentator =
+    config.geminiApiKey &&
+    createCommentator({ pool, models: createCommentaryModels({ apiKey: config.geminiApiKey }) });
   const server = app.listen(config.port, (err) => {
     if (err) fail(err); // for example, the port is already in use
     else {
       console.log(`Server listening on port ${server.address().port}`);
       loop.start();
+      if (commentator) commentator.start();
     }
   });
   live.attach(server);
@@ -50,10 +59,12 @@ async function main() {
     console.log('Shutting down');
     const loopStopped = loop.stop(); // frees the lock for the next server
     const recentStopped = recent.stop();
+    const commentatorStopped = commentator && commentator.stop();
     live.close(); // clients reconnect to the next server
     server.close(async () => {
-      await Promise.all([loopStopped, recentStopped]);
+      await Promise.all([loopStopped, recentStopped, commentatorStopped]);
       await updates.settled(); // it may still be reading the database
+      await summaries.settled();
       await pool.end();
       process.exit(0);
     });

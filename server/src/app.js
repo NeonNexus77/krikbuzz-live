@@ -1,10 +1,13 @@
 import express from 'express';
+import { createAskLimiter } from './ai/askLimiter.js';
+import { createAskModel } from './ai/models.js';
 import { createLoginLimiter } from './auth/loginLimiter.js';
 import { createChatLimiter } from './chat/chatLimiter.js';
 import { createChatRoom } from './chat/chatRoom.js';
 import { createLeaderboard } from './live/leaderboardCache.js';
 import { createRecentBalls } from './live/recentBalls.js';
 import { createGemma } from './moderation/gemma.js';
+import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
 import { healthRouter } from './routes/health.js';
@@ -24,6 +27,8 @@ export function createApp({
   chat = createChatRoom({ pool }),
   chatLimiter = createChatLimiter(),
   askAI = createGemma({ apiKey: config.geminiApiKey }),
+  askModel = createAskModel({ apiKey: config.geminiApiKey }),
+  askLimiter = createAskLimiter(),
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +51,8 @@ export function createApp({
     '/api/matches',
     createChatRouter({ pool, jwtSecret: config.jwtSecret, recent, chat, chatLimiter, askAI }),
   );
+
+  app.use('/api/matches', createAskRouter({ pool, recent, askModel, askLimiter }));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });

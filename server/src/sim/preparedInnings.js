@@ -6,11 +6,11 @@ import { findTeam, pickTeams } from '../domain/teams.js';
 
 // Most callers need one ball, not the whole innings. An innings is about 35 KB,
 // and fetching it for every ball would use up the database's free data transfer.
-// Returns the ball at "position" (0 is the first) and how many balls there are,
-// or null if the innings is not prepared.
+// Returns the ball at "position" (0 is the first), its AI line if there is one,
+// and how many balls there are, or null if the innings is not prepared.
 export async function loadPreparedBall(db, matchId, round, innings, position) {
   const { rows } = await db.query(
-    `SELECT balls -> $4::int AS ball, jsonb_array_length(balls) AS length
+    `SELECT balls -> $4::int AS ball, lines -> $4::int AS line, jsonb_array_length(balls) AS length
      FROM prepared_innings WHERE match_id = $1 AND round = $2 AND innings = $3`,
     [matchId, round, innings, position],
   );
@@ -57,7 +57,9 @@ export async function prepareInnings(db, { matchId, round, innings, random }) {
   });
   await db.query(
     `INSERT INTO prepared_innings (match_id, round, innings, balls) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (match_id, round, innings) DO UPDATE SET balls = EXCLUDED.balls`,
+     ON CONFLICT (match_id, round, innings) DO UPDATE SET balls = EXCLUDED.balls,
+       -- New balls: the old lines, and any answer still on its way, must go.
+       lines = NULL, highlights = NULL, claim_id = NULL, claimed_at = NULL, ai_tries = 0`,
     [matchId, round, innings, JSON.stringify(balls)],
   );
   return balls;

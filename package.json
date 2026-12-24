@@ -11,6 +11,7 @@
     "dev": "node --env-file-if-exists=.env --watch server/src/index.js",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"server/test/**/*.test.js\"",
     "test:live": "node server/test/live/liveTest.js",
+    "test:ai": "node --env-file-if-exists=.env server/test/live/aiTest.js",
     "db:setup": "node --env-file-if-exists=.env server/src/db/setup.js"
   },
   "dependencies": {

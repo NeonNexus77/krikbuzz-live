@@ -1,4 +1,3 @@
-import { inningsIsOver } from './inningsState.js';
 import { BALLS_PER_OVER, OVERS_PER_INNINGS } from './rules.js';
 import { matchScorecard } from './scorecard.js';
 
@@ -25,8 +24,13 @@ export function pointsFor(picked, actual) {
 export function overJustEnded(balls) {
   const last = balls.at(-1);
   if (last.legal && last.ball === BALLS_PER_OVER) return true;
+  return inningsJustEnded(balls);
+}
+
+// Did the newest ball end its innings? "balls" are all balls of one game.
+export function inningsJustEnded(balls) {
   const card = matchScorecard(balls);
-  if (last.innings === 1) return inningsIsOver(card.innings[0], null);
+  if (balls.at(-1).innings === 1) return card.target !== null;
   return card.result !== null;
 }
 

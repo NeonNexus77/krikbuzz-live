@@ -1,11 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { insertBalls } from '../db/ballStore.js';
+import { ballsOfRound, insertBalls } from '../db/ballStore.js';
 import { scoreOver } from '../db/predictionStore.js';
 import { withTransaction } from '../db/transaction.js';
+import { commentaryFor } from '../domain/readyLines.js';
 import { BALLS_PER_OVER } from '../domain/rules.js';
 import { deleteOldGames, finishGame, playHistory, startGame } from './games.js';
 import { isPrepared, loadPreparedBall, prepareInnings } from './preparedInnings.js';
 import { secureRandom } from './random.js';
+import { saveSummary } from './summary.js';
 
 export const MATCH_ID = 'demo';
 const HISTORY_GAMES = 3;
@@ -116,12 +118,14 @@ async function bowl(db, random) {
     await prepareInnings(db, { ...current, ...next });
   }
 
+  // The line is saved in the ball itself. If the AI's is not there, a
+  // ready-made one is used: bowling never waits.
   const [ball] = await insertBalls(db, {
     matchId: MATCH_ID,
     round,
     innings,
     firstSeq: match.last_seq + 1,
-    balls: [prepared.ball],
+    balls: [{ ...prepared.ball, ...commentaryFor(prepared.ball, prepared.line) }],
   });
   position += 1;
 
@@ -133,8 +137,10 @@ async function bowl(db, random) {
   }
 
   if (inningsEnded) {
+    const bowled = await ballsOfRound(db, MATCH_ID, round);
+    await saveSummary(db, { matchId: MATCH_ID, round, innings, balls: bowled });
     if (innings === 2) {
-      await finishGame(db, MATCH_ID, round);
+      await finishGame(db, MATCH_ID, round, bowled);
       await openGame(db, round + 1, random);
       await deleteOldGames(db, MATCH_ID, round);
     }

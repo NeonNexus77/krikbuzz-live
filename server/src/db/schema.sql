@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS games (
   scores   JSONB,                       -- final score of each innings
   PRIMARY KEY (match_id, round)
 );
+-- [{ innings, highlights, by }], added when each innings ends. Columns added
+-- later use ALTER TABLE, because the live database already has the tables.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS summaries JSONB;
 ALTER TABLE games ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE IF NOT EXISTS balls (
@@ -64,11 +67,16 @@ CREATE TABLE IF NOT EXISTS balls (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, seq)           -- also the index for reading by seq
 );
+-- 'ai' or 'ready-made'. Balls saved before this column have neither.
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS commentary_by TEXT;
 CREATE INDEX IF NOT EXISTS balls_round_idx ON balls (match_id, round, seq);
 ALTER TABLE balls ENABLE ROW LEVEL SECURITY;
 
--- SECRET: these balls have not happened yet and fans predict them. Nothing may
--- send or log this column; only the simulator reads it.
+-- SECRET: these balls have not happened yet and fans predict them, and the AI
+-- lines and highlights describe them. Nothing may send or log them; a line or a
+-- highlight leaves this table only with its ball or ended innings.
+-- A transaction that also uses "matches" must lock that first (see the top), and
+-- the commentary writer's queries each use one table only.
 CREATE TABLE IF NOT EXISTS prepared_innings (
   match_id TEXT NOT NULL,
   round    INTEGER NOT NULL,
@@ -76,6 +84,11 @@ CREATE TABLE IF NOT EXISTS prepared_innings (
   balls    JSONB NOT NULL,
   PRIMARY KEY (match_id, round, innings)
 );
+ALTER TABLE prepared_innings ADD COLUMN IF NOT EXISTS lines JSONB;       -- AI line per ball, or null
+ALTER TABLE prepared_innings ADD COLUMN IF NOT EXISTS highlights JSONB;  -- 3 AI sentences, or nulls
+ALTER TABLE prepared_innings ADD COLUMN IF NOT EXISTS claim_id TEXT;     -- who is asking the AI
+ALTER TABLE prepared_innings ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
+ALTER TABLE prepared_innings ADD COLUMN IF NOT EXISTS ai_tries INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE prepared_innings ENABLE ROW LEVEL SECURITY;
 
 -- Rows are never deleted, not even with old games: the leaderboard adds up all

@@ -116,7 +116,8 @@ describe('matches API', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.ball.type, 'ball');
     assert.equal(res.body.ball.seq, before + 1);
-    assert.equal(res.body.ball.commentary, null);
+    assert.equal(typeof res.body.ball.commentary, 'string'); // saved with the ball
+    assert.equal(res.body.ball.commentaryBy, 'ready-made'); // there is no AI here
     const { balls } = (await get(`/api/matches/demo/balls?since=${before}`)).body;
     assert.deepEqual(balls, [res.body.ball]);
   });

@@ -20,6 +20,7 @@ export function rowToBall(row) {
     wicket: row.wicket,
     legal: row.legal,
     commentary: row.commentary,
+    commentaryBy: row.commentary_by ?? null,
     createdAt: row.created_at.toISOString(),
   };
 }

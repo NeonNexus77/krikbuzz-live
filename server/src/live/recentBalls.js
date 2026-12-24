@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { ballsAfter, recentGamesBalls } from '../db/ballStore.js';
 import { loadGames } from '../db/gameStore.js';
-import { matchScorecard } from '../domain/scorecard.js';
+import { inningsJustEnded } from '../domain/predictions.js';
 import { MATCH_ID } from '../sim/engine.js';
 
 const POLL_MS = 500;
@@ -88,10 +88,11 @@ export function createRecentBalls({ pool, engine, pollMs = POLL_MS }) {
 
     // The database starts the next game in the same step as the last ball of
     // this one, so from now on only this game counts as "previous".
-    const gameEnded = ball.innings === 2 && matchScorecard(ballsOfRound(ball.round)).result !== null;
-    if (gameEnded) balls = ballsOfRound(ball.round);
+    const inningsEnded = inningsJustEnded(ballsOfRound(ball.round));
+    if (inningsEnded && ball.innings === 2) balls = ballsOfRound(ball.round);
     else if (newRound) balls = balls.filter((b) => b.round >= ball.round - 1);
-    if (gameEnded || newRound) gamesPromise = null; // the games table changed
+    // The games table changed: an innings got its summary, or a game started.
+    if (inningsEnded || newRound) gamesPromise = null;
 
     try {
       events.emit('ball', ball);
@@ -119,14 +120,14 @@ export function createRecentBalls({ pool, engine, pollMs = POLL_MS }) {
     return since >= firstSeq() - 1;
   }
 
-  // The games table, read again only after a game has ended.
+  // The games table, read again only after an innings has ended.
   async function games() {
     for (;;) {
       gamesPromise ??= loadGames(pool, MATCH_ID);
       const asked = gamesPromise;
       try {
         const rows = await asked;
-        // If a game ended while we were reading, read again.
+        // If an innings ended while we were reading, read again.
         if (asked === gamesPromise) return rows;
       } catch (err) {
         if (asked === gamesPromise) gamesPromise = null; // try again next time

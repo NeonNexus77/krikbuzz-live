@@ -187,6 +187,8 @@ describe('asking Gemma', () => {
     assert.equal(request.headers['x-goog-api-key'], KEY);
     assert.deepEqual(Object.keys(request.body), ['contents', 'generationConfig']);
     assert.equal(request.body.generationConfig.temperature, 0);
+    assert.deepEqual(request.body.generationConfig.thinkingConfig, { thinkingLevel: 'minimal' });
+    assert.ok(!JSON.stringify(request.body).includes('thinkingBudget'));
     const [{ role, parts }] = request.body.contents;
     assert.equal(role, 'user');
     assert.ok(parts[0].text.endsWith(`Message: ${JSON.stringify(attack)}`));
@@ -228,12 +230,12 @@ describe('asking Gemma', () => {
     }
   });
 
-  it('waits at most 1.5 seconds by default', async () => {
+  it('waits at most 2.5 seconds by default', async () => {
     respond = () => {};
     const start = Date.now();
     assert.equal(await ask()('hi'), null);
     const took = Date.now() - start;
-    assert.ok(took >= 1400 && took < 2500, `${took}`);
+    assert.ok(took >= 2400 && took < 3500, `${took}`);
     assert.match(warnings.mock.calls[0].arguments[0], /TimeoutError/);
   });
 

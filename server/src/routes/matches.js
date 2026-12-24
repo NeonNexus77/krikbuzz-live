@@ -51,6 +51,7 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
     const lastSeq = recent.lastSeq();
     const card = matchScorecard(balls);
     const match = { ...summary(id, game, shortScores(card)), ...card };
+    match.summaries = game.summaries ?? []; // highlights of the innings that have ended
     if (live) {
       match.lastSeq = lastSeq;
       match.nextOver = nextOver(balls);
