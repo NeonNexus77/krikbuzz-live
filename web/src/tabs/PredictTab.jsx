@@ -214,6 +214,9 @@ function LockedOver({ state, locked, mine }) {
             {BUCKETS.map((bucket) => (
               <li key={bucket}>
                 <span className="nowrap">{bucket} runs</span>
+                <span className="track" aria-hidden="true">
+                  <span style={{ width: `${share(totals, bucket)}%` }} />
+                </span>
                 <b>
                   {totals[bucket]} {totals[bucket] === 1 ? 'fan' : 'fans'}
                 </b>
@@ -224,6 +227,12 @@ function LockedOver({ state, locked, mine }) {
       )}
     </section>
   );
+}
+
+// How long a bar is: the part of all fans who picked this range, in percent.
+function share(totals, bucket) {
+  const all = BUCKETS.reduce((sum, b) => sum + totals[b], 0);
+  return all === 0 ? 0 : (totals[bucket] / all) * 100;
 }
 
 // "0-5" must not be broken at its hyphen when a line wraps.

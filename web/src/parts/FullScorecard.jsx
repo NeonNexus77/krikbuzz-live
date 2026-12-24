@@ -1,3 +1,4 @@
+import Crest from '../teams/Crest.jsx';
 import { Empty } from './States.jsx';
 
 // The batting and bowling tables of every innings so far.
@@ -6,7 +7,7 @@ export default function FullScorecard({ innings }) {
   return innings.map((card, i) => (
     <section key={i} className="panel">
       <h3>
-        {card.battingTeam} {card.runs}/{card.wickets} <small>({card.overs} overs)</small>
+        <Crest team={card.battingTeam} size={22} /> {card.battingTeam} {card.runs}/{card.wickets} <small>({card.overs} overs)</small>
       </h3>
       <Table
         caption={`Batting, ${card.battingTeam}`}

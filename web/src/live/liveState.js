@@ -98,6 +98,13 @@ function ballNews(ball) {
   return null;
 }
 
+// The word to celebrate one ball with on screen, or null for an ordinary one.
+export function cheerWord(ball) {
+  if (ball.wicket) return 'WICKET';
+  if (ball.batterRuns === 6) return 'SIX';
+  return ball.batterRuns === 4 ? 'FOUR' : null;
+}
+
 // What a screen reader should hear about the change, or null for nothing.
 // A single new ball can be worth news. Many at once are a replay, so only the
 // score is told.

@@ -5,6 +5,7 @@ import {
   announcement,
   applyMessages,
   catchUpWith,
+  cheerWord,
   isComplete,
   reconnectDelay,
   socketAddress,
@@ -16,16 +17,19 @@ const BURST_MS = 60; // messages this close together are shown in one go
 const LONG_AWAY_MS = 60_000;
 const SAVE_EVERY_MS = 5_000;
 const TRIES_BEFORE_BANNER = 3; // a short break needs no banner
+const CHEER_MS = 1300; // how long a four, six or wicket is celebrated
 
 // Keeps the live match up to date: first one normal request, then a WebSocket.
 // status is 'loading', 'error', 'live', 'reconnecting', 'offline' or, with a
 // score that is not live, 'saved'. "stale" then says why and from when.
+// "cheer" is a four, six or wicket that has just happened, for a moment only.
 export function useLiveMatch() {
   const [view, setView] = useState({
     state: null,
     status: 'loading',
     stale: null,
     news: '',
+    cheer: null,
     reconnects: 0,
   });
   const [tries, setTries] = useState(0);
@@ -47,6 +51,8 @@ export function useLiveMatch() {
     let flushTimer = null;
     let retryTimer = null;
     let silenceTimer = null;
+    let cheerTimer = null;
+    let justBowled = null; // the newest ball that arrived live, not as a replay
 
     const show = (changes) => !stopped && setView((old) => ({ ...old, ...changes }));
     // Before the first score there is nothing to keep on screen, so after two
@@ -91,8 +97,20 @@ export function useLiveMatch() {
       queue = [];
       // Nothing is news while the page is still loading.
       const news = shown && announcement(before, state);
+      if (shown) cheer();
       showState({ status: 'live', stale: null, reconnects: opened - 1, ...(news && { news }) });
       if (state.gap) reconnect(0); // ask again from the last good ball
+    }
+
+    // Only a ball seen as it happens, on a page that is being looked at.
+    function cheer() {
+      const ball = justBowled;
+      justBowled = null;
+      const word = ball && cheerWord(ball);
+      if (!word || document.visibilityState !== 'visible') return;
+      clearTimeout(cheerTimer);
+      show({ cheer: { seq: ball.seq, word } });
+      cheerTimer = setTimeout(() => show({ cheer: null }), CHEER_MS);
     }
 
     // Leaves the current socket. Its handlers are removed first, because a
@@ -137,6 +155,7 @@ export function useLiveMatch() {
 
       socket = new WebSocket(socketAddress(location, state.lastSeq));
       let heard = false;
+      let caughtUp = false; // the server sends the score once the replay is over
       socket.onmessage = (event) => {
         lastHeard = Date.now();
         watchSilence();
@@ -147,7 +166,10 @@ export function useLiveMatch() {
           // With no complete game yet, flush says "live" once there is one.
           if (shown) show({ status: 'live', stale: null, reconnects: opened - 1 });
         }
-        queue.push(JSON.parse(event.data));
+        const message = JSON.parse(event.data);
+        if (message.type === 'score') caughtUp = true;
+        if (message.type === 'ball' && caughtUp) justBowled = message;
+        queue.push(message);
         flushTimer ??= setTimeout(flush, BURST_MS);
       };
       socket.onclose = () => reconnect();
@@ -202,6 +224,7 @@ export function useLiveMatch() {
       stopped = true;
       drop();
       clearTimeout(flushTimer);
+      clearTimeout(cheerTimer);
       removeEventListener('online', hurry);
       removeEventListener('offline', wentOffline);
       removeEventListener('pagehide', leaving);

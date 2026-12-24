@@ -1,6 +1,6 @@
 import { applyBall, startInnings } from '../../../server/src/domain/inningsState.js';
 import { bucketOf, nextOver, overJustEnded } from '../../../server/src/domain/predictions.js';
-import { BALLS_PER_OVER } from '../../../server/src/domain/rules.js';
+import { BALLS_PER_OVER, OVERS_PER_INNINGS } from '../../../server/src/domain/rules.js';
 import { findTeam } from '../../../server/src/domain/teams.js';
 
 // Small calculations from the balls for the scoreboard, feed and predictions.
@@ -25,12 +25,30 @@ export function chip(ball) {
       label: `${words}, ${ball.runs} ${ball.runs === 1 ? 'run' : 'runs'}`,
     };
   }
-  const boundary = ball.batterRuns === 4 || ball.batterRuns === 6;
+  const boundary = { 4: 'four', 6: 'six' }[ball.batterRuns];
   return {
     text: String(ball.runs),
-    kind: boundary ? 'boundary' : 'runs',
+    kind: boundary ?? 'runs',
     label: `${ball.runs} ${ball.runs === 1 ? 'run' : 'runs'}`,
   };
+}
+
+// For the chart: every over of the innings being played, with its runs (extras
+// too) and wickets. Overs not bowled yet are there as empty places.
+export function runsPerOver(balls) {
+  const innings = balls.at(-1)?.innings;
+  const running = balls.length > 0 && !overJustEnded(balls) ? balls.at(-1).over : null;
+  return Array.from({ length: OVERS_PER_INNINGS }, (_, i) => {
+    const over = i + 1;
+    const inOver = balls.filter((b) => b.innings === innings && b.over === over);
+    return {
+      over,
+      runs: inOver.reduce((sum, b) => sum + b.runs, 0),
+      wickets: inOver.filter((b) => b.wicket).length,
+      bowled: inOver.length > 0,
+      running: over === running,
+    };
+  });
 }
 
 // Who is batting now, worked out by the same rules the simulator uses.

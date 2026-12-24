@@ -4,12 +4,14 @@ import { api } from '../api.js';
 import BallFeed from '../parts/BallFeed.jsx';
 import FullScorecard from '../parts/FullScorecard.jsx';
 import Highlights from '../parts/Highlights.jsx';
+import OversChart from '../parts/OversChart.jsx';
 
 export default function LiveTab({ state, auth, stale }) {
   const [full, setFull] = useState(false);
   return (
     <>
       <h2 className="hidden">Live</h2>
+      <OversChart balls={state.balls} />
       <div className="row live-bar">
         <button type="button" className="plain" aria-pressed={full} onClick={() => setFull(!full)}>
           {full ? 'Back to ball by ball' : 'Full scorecard'}

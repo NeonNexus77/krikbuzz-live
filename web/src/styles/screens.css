@@ -14,15 +14,114 @@
   text-decoration: none;
 }
 
-.live-card {
-  color: var(--paint);
-}
-
 .matches a.panel {
   color: var(--text);
 }
 
-.line,
+/* The live match: floodlights and both shields, then a white card over them. */
+.stadium {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 262px;
+  margin-inline: -12px;
+  padding: 0 22px 36px;
+  background: url('/stadium.svg') center bottom / auto 300px no-repeat var(--night);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 800;
+  text-shadow: 0 2px 0 var(--night-deep);
+}
+
+.middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  margin-top: 70px;
+  text-align: center;
+}
+
+.middle .connection,
+.middle .connection.live {
+  background: var(--night);
+  border-color: rgb(255 255 255 / 0.4);
+  max-width: 130px;
+}
+
+.live-card .card {
+  margin-top: -26px;
+}
+
+.scores {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-score b {
+  font-size: 36px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.side-score small,
+.needs {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.needs {
+  text-align: center;
+  overflow-wrap: normal;
+}
+
+.watch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 18px;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font: 700 21px 'Barlow Condensed', sans-serif;
+}
+
+.matches .line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 2px;
+}
+
+.matches .line b {
+  margin-left: auto;
+  font: 700 21px 'Barlow Condensed', sans-serif;
+  white-space: nowrap;
+}
+
 .list li {
   display: flex;
   justify-content: space-between;
@@ -38,19 +137,125 @@
 .result {
   display: block;
   margin-top: 6px;
-  color: var(--green-text);
+  color: var(--link);
   font-weight: 600;
+  text-align: center;
 }
 
 .live-mark {
   background: var(--red);
   color: #fff;
   padding: 2px 10px;
-  border-radius: 4px;
+  border-radius: 6px;
+  font-size: 20px;
+  white-space: nowrap;
 }
 
 .simulated {
   margin-block: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* A finished match: the same stadium, with both teams on it. */
+.result-top {
+  padding-block: 4px 12px;
+}
+
+.result-top h1 {
+  margin: 8px 0 0;
+  font-style: italic;
+  font-weight: 800;
+}
+
+.result-top > p {
+  color: var(--night-quiet);
+  font: 14px system-ui, sans-serif;
+}
+
+.result-top section .board-row {
+  margin-top: 8px;
+}
+
+.board.result-top .score {
+  font-size: 34px;
+  line-height: 1;
+  text-shadow: none;
+}
+
+.score small {
+  font-size: 18px;
+  color: var(--night-quiet);
+}
+
+/* Runs in each over */
+.chart {
+  margin-block: 8px;
+}
+
+.chart-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chart-title h3 {
+  margin: 0;
+}
+
+.bars,
+.axis {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 3px;
+}
+
+.bars {
+  height: 68px;
+  margin-top: 6px;
+}
+
+/* One over: red dots on top of its bar. The bar gives way if there are many. */
+.over {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+}
+
+.over i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wicket-dot);
+}
+
+.bar {
+  width: 100%;
+  min-height: 2px; /* an over with no runs is still a line */
+  border-radius: 3px 3px 0 0;
+  background: var(--bar);
+}
+
+.bar.now {
+  background: var(--now);
+}
+
+.bar.to-come {
+  background: var(--line);
+}
+
+.axis {
+  color: var(--quiet);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 /* Tabs: at the bottom of a phone, within reach of a thumb. */
@@ -61,27 +266,42 @@
   right: 0;
   bottom: 0;
   display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  background: var(--night-deep);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 .tabs button {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 52px;
-  padding: 4px 2px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 1px;
   border: 0;
-  border-top: 3px solid transparent;
   border-radius: 0;
-  font-size: 14px;
-  color: var(--quiet);
+  background: none;
+  color: var(--night-quiet);
+  font-size: 12px;
+  font-weight: 400;
   white-space: nowrap;
 }
 
+.tabs svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .tabs button[aria-selected='true'] {
-  border-top-color: var(--green);
-  color: var(--text);
+  color: var(--yellow);
+  font-weight: 700;
 }
 
 .tabs button:focus-visible {
@@ -90,26 +310,15 @@
 }
 
 main.with-tabs {
-  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 700px) {
   .tabs {
     position: static;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 8px 8px 0 0;
-    padding: 0;
-  }
-
-  .tabs button {
-    border-top: 0;
-    border-bottom: 3px solid transparent;
-    font-size: 16px;
-  }
-
-  .tabs button[aria-selected='true'] {
-    border-bottom-color: var(--green);
+    border-radius: 12px;
+    margin-top: 8px;
+    padding: 0 8px;
   }
 
   main.with-tabs {
@@ -124,7 +333,8 @@ main.with-tabs {
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
+  overflow: hidden;
 }
 
 .feed li {
@@ -176,7 +386,7 @@ main.with-tabs {
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--surface);
   font-weight: 600;
   cursor: pointer;
@@ -202,21 +412,41 @@ main.with-tabs {
 }
 
 .bucket {
-  min-height: 64px;
+  min-height: 82px;
   padding-inline: 2px;
-  border: 2px solid var(--green);
-  font: 700 30px/1.1 'Barlow Condensed', sans-serif;
+  border: 0;
+  border-radius: 14px;
+  background: var(--blue);
+  color: #fff;
+  font: italic 800 36px/1.1 'Barlow Condensed', sans-serif;
+}
+
+.bucket:nth-child(2) {
+  background: var(--purple);
+}
+
+.bucket:nth-child(3) {
+  background: var(--red);
 }
 
 .bucket small {
   display: block;
-  font: 400 13px system-ui, sans-serif;
+  font: 400 14px system-ui, sans-serif;
+}
+
+/* Closed buttons are greyer, not fainter, so they can still be read. */
+.bucket:disabled,
+.bucket[aria-disabled='true'] {
+  opacity: 1;
+  cursor: default;
+  filter: saturate(0.45);
 }
 
 .bucket[aria-pressed='true'] {
-  background: var(--green);
-  color: var(--on-green);
-  opacity: 1;
+  filter: none;
+  outline: 4px solid var(--yellow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--pick-edge);
 }
 
 .lock {
@@ -227,22 +457,10 @@ main.with-tabs {
 .lock.urgent {
   padding: 6px 8px;
   border: 3px solid var(--text);
-  border-radius: 6px;
-  background: var(--amber);
-  color: #10241c;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--on-yellow);
   font-weight: 700;
-}
-
-.bucket[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
-}
-
-/* The over that is locked looks closed: dashed edge, no buttons. */
-.locked-over {
-  border-style: dashed;
-  border-color: var(--quiet);
-  background: transparent;
 }
 
 .locked-over p,
@@ -256,13 +474,16 @@ main.with-tabs {
 }
 
 .open-over {
-  margin-top: 4px;
-  padding-block: 8px;
-  border: 2px solid var(--green);
+  margin-top: 8px;
+  padding-block: 10px 14px;
+  box-shadow: var(--shadow);
 }
 
 .open-over h3 {
   margin: 4px 0 0;
+  font-size: 30px;
+  font-style: italic;
+  font-weight: 800;
 }
 
 .open-over .now {
@@ -290,17 +511,43 @@ main.with-tabs {
 }
 
 .totals {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
   list-style: none;
   margin: 0;
   padding: 0;
   font-size: 14px;
 }
 
+.totals li {
+  display: grid;
+  grid-template-columns: 5.5em 1fr 4em;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .totals b {
+  text-align: right;
+}
+
+.track {
+  height: 16px;
+  border-radius: 8px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.track span {
   display: block;
+  height: 100%;
+  background: var(--blue);
+}
+
+.totals li:nth-child(2) .track span {
+  background: var(--purple);
+}
+
+.totals li:nth-child(3) .track span {
+  background: var(--red);
 }
 
 /* Chat */
@@ -318,7 +565,7 @@ main.with-tabs {
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
   padding: 8px;
 }
 
@@ -334,7 +581,7 @@ main.with-tabs {
   margin-block: 6px;
   padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
   white-space: pre-wrap;
 }
 
@@ -470,17 +717,13 @@ main.with-tabs {
   display: none;
 }
 
-.board-top.alone {
-  border-radius: 8px;
-}
-
 /* Phones: the chat takes exactly the height between the board and the tab bar. */
 @media (max-width: 699px) {
   main.fill {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
   }
 
   main.fill #tab-panel {
@@ -519,7 +762,29 @@ main.with-tabs {
 }
 
 /* The banner over a score that is not live. */
-.stale {
-  margin-block: 0 8px;
-  border-color: var(--text);
+.notice.stale {
+  margin: 0 -12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  text-align: center;
+}
+
+/* Wide screens: the drawing fades into the navy band at both sides. */
+@media (min-width: 700px) {
+  .stadium {
+    padding-inline: 90px;
+    background:
+      linear-gradient(90deg, var(--night), transparent 18%, transparent 82%, var(--night)),
+      url('/stadium.svg') center bottom / auto 300px no-repeat var(--night);
+  }
+
+  .board-top,
+  .result-top {
+    background:
+      linear-gradient(90deg, var(--night), transparent 25%, transparent 75%, var(--night)),
+      linear-gradient(rgb(15 26 85 / 0.93) 45%, rgb(15 26 85 / 0.7) 75%, rgb(11 18 56 / 0.9)),
+      url('/stadium.svg') center 75% / auto 300px no-repeat var(--night);
+  }
 }

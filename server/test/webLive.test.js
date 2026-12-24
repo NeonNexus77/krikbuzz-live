@@ -6,12 +6,13 @@ import {
   announcement,
   applyMessages,
   catchUpWith,
+  cheerWord,
   isComplete,
   reconnectDelay,
   socketAddress,
   startState,
 } from '../../web/src/live/liveState.js';
-import { atCrease, chip, feedItems, lockedOver, openOver, pickState, stillOpen } from '../../web/src/live/overInfo.js';
+import { atCrease, chip, feedItems, lockedOver, openOver, pickState, runsPerOver, stillOpen } from '../../web/src/live/overInfo.js';
 import { parseRoute } from '../../web/src/useHashRoute.js';
 import { isGoodWav } from '../src/domain/wav.js';
 import { googlePaused, pauseGoogle } from '../../web/src/voice/fallback.js';
@@ -218,6 +219,32 @@ describe('over and prediction details', () => {
   it('writes extras and wickets on the chips in letters', () => {
     const texts = balls([['wd', 'nb', 'W', 4, 0]]).map((ball) => chip(ball).text);
     assert.deepEqual(texts, ['wd', 'nb', 'W', '4', '0']);
+  });
+
+  it('marks fours and sixes on the chips', () => {
+    const kinds = balls([[4, 6, 1, 'W']]).map((ball) => chip(ball).kind);
+    assert.deepEqual(kinds, ['four', 'six', 'runs', 'wicket']);
+  });
+
+  it('celebrates only a four, a six or a wicket', () => {
+    const words = balls([[4, 6, 'W', 1, 'wd']]).map(cheerWord);
+    assert.deepEqual(words, ['FOUR', 'SIX', 'WICKET', null, null]);
+  });
+
+  it('adds up every over for the chart, with extras and wickets', () => {
+    const overs = runsPerOver(balls([['wd', 4, 'W', 'W', 0, 0, 0], [0, 0, 0, 0, 0, 0], [6]]));
+    assert.equal(overs.length, 20);
+    assert.deepEqual(overs[0], { over: 1, runs: 5, wickets: 2, bowled: true, running: false });
+    assert.deepEqual(overs[1], { over: 2, runs: 0, wickets: 0, bowled: true, running: false });
+    assert.deepEqual([overs[2].runs, overs[2].running], [6, true]);
+    assert.equal(overs[3].bowled, false);
+    assert.equal(runsPerOver(balls([[0, 0, 0, 0, 0, 0]]))[0].running, false); // it has ended
+    assert.ok(runsPerOver([]).every((over) => !over.bowled));
+  });
+
+  it('charts only the innings being played', () => {
+    const chase = [...balls([[6, 6]]), ...balls([[1]], { innings: 2, seq: 103 })];
+    assert.equal(runsPerOver(chase)[0].runs, 1);
   });
 
   it('knows who is on strike after a single and at the end of an over', () => {

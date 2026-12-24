@@ -17,7 +17,7 @@ const NEEDS_INTERNET = {
 };
 
 export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
-  const { state, status, stale, reconnects, news } = live;
+  const { state, status, stale, reconnects, news, cheer } = live;
   const connectedTab = stale ? null : tab; // the tabs that need the server
 
   // A new tab starts at the top: the old scroll position means nothing in it.
@@ -38,8 +38,14 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
       {state && (
         <>
           {stale && <StaleBanner stale={stale} />}
-          <Scoreboard balls={state.balls} teams={state.teams} status={status} compact={tab !== 'live'} />
-          <p className="quiet simulated">A simulated match between invented teams.</p>
+          <Scoreboard
+            balls={state.balls}
+            teams={state.teams}
+            status={status}
+            compact={tab !== 'live'}
+            cheer={cheer}
+          />
+          {tab === 'live' && <Simulated />}
           <Tabs current={tab} />
           <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'live' && <LiveTab state={state} auth={auth} stale={stale} />}
@@ -58,6 +64,7 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
               <LeaderboardTab auth={auth} boardVersion={state.boardVersion} refreshKey={reconnects} />
             )}
           </div>
+          {tab !== 'live' && <Simulated />}
         </>
       )}
       {/* Always here, so screen readers are listening before the first news. */}
@@ -66,4 +73,9 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
       </p>
     </>
   );
+}
+
+// Under the score on the Live tab, and below the content on the other tabs.
+function Simulated() {
+  return <p className="quiet simulated">A simulated match between invented teams.</p>;
 }

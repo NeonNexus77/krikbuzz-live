@@ -1,13 +1,10 @@
-/* The scoreboard: a painted bottle-green board with numbers hung on hooks. */
+/* The scoreboard: a night stadium with big slanted digits. */
 .board {
   display: block;
   position: relative;
-  background: var(--board);
-  color: var(--paint);
-  padding: 8px 12px;
-  border-radius: 8px;
+  color: var(--on-night);
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -16,17 +13,22 @@
   margin: 0;
 }
 
+/* The drawing, darkened behind the writing. */
+.board-top,
+.result-top {
+  margin-inline: -12px;
+  padding: 4px 16px 6px;
+  background:
+    linear-gradient(rgb(15 26 85 / 0.93) 45%, rgb(15 26 85 / 0.7) 75%, rgb(11 18 56 / 0.9)),
+    url('/stadium.svg') center 75% / auto 300px no-repeat var(--night);
+}
+
 /* The score stays in view while the page scrolls. */
 .board-top {
   position: sticky;
   top: 0;
   z-index: 2;
-  border-radius: 8px 8px 0 0;
-}
-
-.board-more {
-  border-radius: 0 0 8px 8px;
-  border-top: 1px solid rgb(244 241 228 / 0.25);
+  border-bottom: 3px solid var(--team, var(--yellow));
 }
 
 .board-row {
@@ -38,143 +40,227 @@
   position: relative;
 }
 
-.board .board-row + .board-row {
-  margin-top: 2px;
+.team-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crest {
+  flex: none;
+}
+
+.crest text {
+  font: italic 800 21px 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
 .team {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
-.score {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.score small {
-  margin-left: 4px;
-  color: var(--paint-quiet);
-}
-
-.slash {
-  font-size: 28px;
-  color: var(--paint-quiet);
-}
-
-.plates {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  padding-top: 5px;
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 1;
-}
-
-.plate {
-  position: relative;
-  width: 0.74em;
-  padding-block: 4px;
-  text-align: center;
-  background: var(--plate);
-  border-radius: 3px;
-}
-
-/* The hook each plate hangs on. */
-.plate::before {
-  content: '';
-  position: absolute;
-  top: -5px;
-  left: calc(50% - 3px);
-  width: 6px;
-  height: 7px;
-  border: 1.5px solid var(--paint-quiet);
-  border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-}
-
-.plates.big {
-  font-size: 52px;
+.board .score {
+  font-size: 84px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -1px;
+  padding-block: 2px;
+  text-shadow: 0 3px 0 var(--night-deep);
+  white-space: nowrap;
 }
 
 .figures {
-  display: flex;
-  gap: 14px;
   margin: 0;
   text-align: right;
-}
-
-.figures dt {
-  font-size: 15px;
-  color: var(--paint-quiet);
+  line-height: 1.1;
 }
 
 .figures dd {
   margin: 0;
-  font-size: 26px;
+}
+
+/* The number above its word. */
+.figures .overs {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.overs dd {
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 800;
+}
+
+.figures dt {
+  font-size: 15px;
+  color: var(--night-quiet);
+}
+
+.figures .rate {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 5px;
 }
 
 .state-line {
   display: block;
   position: relative;
-  margin-top: 4px !important;
+  color: var(--yellow);
   font-size: 19px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .connection {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 16px;
-  color: var(--paint-quiet);
+  padding: 1px 8px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 6px;
+  font: 700 16px 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
-/* A filled red dot when live, an empty ring otherwise, beside the words. */
+/* A red label when live, an empty ring and the words otherwise. */
 .connection::before {
   content: '';
+  flex: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 2px solid var(--amber);
+  border: 2px solid var(--yellow);
+}
+
+.connection.live {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
 }
 
 .connection.live::before {
-  background: #e5203c;
-  border-color: var(--paint);
+  display: none;
 }
 
-.flash {
+/* Other tabs: a smaller header, to leave them room. */
+.board-top.alone .score {
+  font-size: 48px;
+}
+
+.alone .overs dd {
+  font-size: 22px;
+}
+
+.alone .figures {
+  display: flex;
+  gap: 14px;
+}
+
+.alone .figures .overs,
+.alone .figures .rate {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.alone .figures .rate {
+  flex-direction: row;
+}
+
+.alone .team {
+  font-size: 20px;
+}
+
+.alone .state-line {
+  font-size: 18px;
+}
+
+/* A four, six or wicket sweeps over the team's name, never over the score.
+   With reduced motion the word only shows and goes. */
+.board .cheer {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  opacity: 0;
-  animation: flash 1.2s ease-out;
+  z-index: 1;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 31px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-size: 28px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 31px;
+  letter-spacing: 4px;
+  text-align: center;
+  animation: sweep 1.3s ease-out both;
 }
 
-.flash.wicket {
+.board .cheer.six {
+  background: var(--purple);
+  color: #fff;
+}
+
+.board .cheer.wicket {
   background: var(--red);
+  color: #fff;
 }
 
-.flash.six {
-  background: #7a5c00;
-}
-
-@keyframes flash {
+@keyframes sweep {
   from {
-    opacity: 0.85;
+    transform: translateX(-100%);
+  }
+  20%,
+  80% {
+    transform: none;
   }
   to {
-    opacity: 0;
+    transform: translateX(100%);
   }
+}
+
+/* The white card below: batters, bowler and this over. */
+.board-more {
+  position: relative;
+  margin-inline: -12px;
+  padding: 8px 12px 0;
+}
+
+.board-more::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 32px;
+  background: var(--night);
+}
+
+.card {
+  position: relative;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow);
+}
+
+.board-more .card {
+  font: 700 19px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.card p {
+  margin: 0 0 6px;
 }
 
 .crease {
   list-style: none;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   padding: 0;
-  line-height: 1.3;
 }
 
 .crease li {
@@ -184,13 +270,13 @@
 }
 
 .crease small {
-  color: var(--paint-quiet);
+  color: var(--quiet);
 }
 
 .crease .bowler {
-  margin-top: 4px;
-  border-top: 1px solid rgb(244 241 228 / 0.25);
-  padding-top: 4px;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
 }
 
 .this-over {
@@ -206,42 +292,66 @@
 .this-over ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+/* Always two lines high, so that the page does not jump from ball to ball. */
+.board-more .latest {
+  margin: 8px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font: 400 15px/20px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.latest span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  height: 40px;
+}
+
+/* Every chip has its text, so colour is never the only sign. */
 .chip {
   display: inline-grid;
   place-items: center;
   flex: none;
-  min-width: 32px;
-  height: 32px;
+  min-width: 34px;
+  height: 34px;
   padding-inline: 4px;
-  border-radius: 16px;
-  border: 1.5px solid currentColor;
-  font: 700 17px 'Barlow Condensed', sans-serif;
+  border-radius: 17px;
+  border: 1.5px solid transparent;
+  background: var(--soft);
+  color: var(--text);
+  font: 700 18px 'Barlow Condensed', sans-serif;
+}
+
+.chip.four {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+
+.chip.six {
+  background: var(--purple);
+  color: #fff;
 }
 
 .chip.wicket {
   background: var(--red);
-  border-color: #fff;
   color: #fff;
 }
 
-.chip.boundary {
-  background: var(--amber);
-  border-color: var(--amber);
-  color: #10241c;
-}
-
 .chip.extra {
-  border-style: dashed;
+  border: 1.5px dashed var(--quiet);
+  background: transparent;
 }
 
 .chip.empty {
-  border-color: rgb(244 241 228 / 0.35);
+  border-color: var(--line);
+  background: transparent;
 }
 
 .this-over .chip:not(.empty) {
@@ -267,6 +377,10 @@
   .this-over .chip {
     min-width: 28px;
     height: 28px;
+  }
+
+  .board .score {
+    font-size: 76px;
   }
 }
 

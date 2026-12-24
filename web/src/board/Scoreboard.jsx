@@ -1,7 +1,8 @@
 import { BALLS_PER_INNINGS } from '../../../server/src/domain/rules.js';
 import { matchScorecard } from '../../../server/src/domain/scorecard.js';
 import { atCrease } from '../live/overInfo.js';
-import Plates from './Plates.jsx';
+import Crest from '../teams/Crest.jsx';
+import { teamLook } from '../teams/teamLook.js';
 import ThisOver from './ThisOver.jsx';
 
 const STATUS = {
@@ -19,39 +20,46 @@ export function Connection({ status }) {
 // The score at the top of the live match. Everything is calculated from the
 // balls with the server's own code, so it can never disagree with the feed.
 // "compact" leaves only the top part, to make room for the tab.
-export default function Scoreboard({ balls, teams, status, compact }) {
+// "cheer" is a four, six or wicket that has just happened, or null.
+export default function Scoreboard({ balls, teams, status, compact, cheer }) {
   const card = matchScorecard(balls);
   const now = card.innings.at(-1);
-  const last = balls.at(-1);
-  // A wicket or six tints the board for a moment.
-  const fresh = status !== 'saved';
-  const flash = fresh && (last?.wicket ? 'wicket' : last?.batterRuns === 6 ? 'six' : '');
+  const team = now?.battingTeam ?? teams[0];
+  const { color, accent = color } = teamLook(team);
 
   return (
     <>
-      <section className={compact ? 'board board-top alone' : 'board board-top'} aria-label="Score">
-        {flash && <span key={last.seq} className={`flash ${flash}`} />}
+      <section
+        className={compact ? 'board board-top alone' : 'board board-top'}
+        style={{ '--team': accent }}
+        aria-label="Score"
+      >
+        {/* Screen readers already hear this news, so the word is only seen. */}
+        {cheer && status === 'live' && (
+          <p key={cheer.seq} className={`cheer ${cheer.word.toLowerCase()}`} aria-hidden="true">
+            {cheer.word}
+          </p>
+        )}
         <div className="board-row">
-          <p className="team">{now?.battingTeam ?? teams[0]}</p>
+          <div className="team-name">
+            <Crest team={team} size={compact ? 26 : 28} />
+            <p className="team">{team}</p>
+          </div>
           <Connection status={status} />
         </div>
         <div className="board-row">
           <p className="score">
-            <Plates value={now?.runs ?? 0} big />
-            <span className="slash" aria-hidden="true">
-              /
-            </span>
+            {now?.runs ?? 0}
+            <span aria-hidden="true">/</span>
             <span className="hidden"> for </span>
-            <Plates value={now?.wickets ?? 0} big />
+            {now?.wickets ?? 0}
           </p>
           <dl className="figures">
-            <div>
+            <div className="overs">
               <dt>Overs</dt>
-              <dd>
-                <Plates value={now?.overs ?? '0.0'} />
-              </dd>
+              <dd>{now?.overs ?? '0.0'}</dd>
             </div>
-            <div>
+            <div className="rate">
               <dt>Run rate</dt>
               <dd>{(now?.runRate ?? 0).toFixed(2)}</dd>
             </div>
@@ -59,9 +67,17 @@ export default function Scoreboard({ balls, teams, status, compact }) {
         </div>
         <p className="state-line">{stateLine(card, teams)}</p>
       </section>
-      <section className={compact ? 'board board-more tucked' : 'board board-more'} aria-label="At the crease">
-        {now ? <Crease balls={balls} card={now} /> : <p>Waiting for the first ball.</p>}
-        <ThisOver balls={balls} />
+      <section className={compact ? 'board-more tucked' : 'board-more'} aria-label="At the crease">
+        <div className="card">
+          {now ? <Crease balls={balls} card={now} /> : <p>Waiting for the first ball.</p>}
+          <ThisOver balls={balls} />
+          {/* The newest line again, so it is seen without scrolling. The feed below has it for screen readers. */}
+          {balls.length > 0 && (
+            <p className="latest" aria-hidden="true">
+              <span>{balls.at(-1).commentary}</span>
+            </p>
+          )}
+        </div>
       </section>
     </>
   );
@@ -70,7 +86,7 @@ export default function Scoreboard({ balls, teams, status, compact }) {
 function stateLine(card, teams) {
   if (card.result) return card.result;
   const chase = card.innings[1];
-  if (card.target === null) return `${teams[0]} v ${teams[1]}, first innings`;
+  if (card.target === null) return `First innings v ${teams[1]}`;
   if (!chase) return `Innings break. Target ${card.target}`;
   const left = BALLS_PER_INNINGS - chase.legalBalls;
   return `Target ${card.target}. Needs ${card.runsNeeded} from ${left} ${left === 1 ? 'ball' : 'balls'}`;
