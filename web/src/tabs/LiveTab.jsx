@@ -5,7 +5,7 @@ import BallFeed from '../parts/BallFeed.jsx';
 import FullScorecard from '../parts/FullScorecard.jsx';
 import Highlights from '../parts/Highlights.jsx';
 
-export default function LiveTab({ state, auth }) {
+export default function LiveTab({ state, auth, stale }) {
   const [full, setFull] = useState(false);
   return (
     <>
@@ -14,7 +14,7 @@ export default function LiveTab({ state, auth }) {
         <button type="button" className="plain" aria-pressed={full} onClick={() => setFull(!full)}>
           {full ? 'Back to ball by ball' : 'Full scorecard'}
         </button>
-        {auth.user?.role === 'admin' && <BowlButton token={auth.token} />}
+        {!stale && auth.user?.role === 'admin' && <BowlButton token={auth.token} />}
         {!full && <FoldedHighlights state={state} />}
       </div>
       {full ? (

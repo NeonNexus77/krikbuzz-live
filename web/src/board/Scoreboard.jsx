@@ -9,6 +9,7 @@ const STATUS = {
   loading: 'Connecting…',
   reconnecting: 'Reconnecting…',
   offline: 'Offline: showing the last score',
+  saved: 'Not live',
 };
 
 export function Connection({ status }) {
@@ -23,7 +24,8 @@ export default function Scoreboard({ balls, teams, status, compact }) {
   const now = card.innings.at(-1);
   const last = balls.at(-1);
   // A wicket or six tints the board for a moment.
-  const flash = last?.wicket ? 'wicket' : last?.batterRuns === 6 ? 'six' : '';
+  const fresh = status !== 'saved';
+  const flash = fresh && (last?.wicket ? 'wicket' : last?.batterRuns === 6 ? 'six' : '');
 
   return (
     <>

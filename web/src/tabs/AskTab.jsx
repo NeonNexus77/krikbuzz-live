@@ -9,8 +9,7 @@ const EXAMPLES = ['What is the score?', 'Who is the top scorer?', 'Who is battin
 
 // "answers" and "waiting" are kept by App, so they survive a change of tab. The
 // newest answer is directly under the input, where it can be seen on a phone.
-export default function AskTab({ answers, setAnswers, waiting, setWaiting }) {
-  const [question, setQuestion] = useState('');
+export default function AskTab({ answers, setAnswers, waiting, setWaiting, question, setQuestion }) {
   const [problem, setProblem] = useState('');
   const [reading, setReading] = useState(null); // which answer is being read
   const voice = useVoiceQuestion();

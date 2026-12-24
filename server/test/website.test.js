@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
+import { serviceWorkerFor } from '../../web/swBuild.js';
 import { JWT_SECRET, listen } from './helpers.js';
 
 // Serving the built website and the security headers. No database is used.
@@ -20,6 +21,8 @@ describe('website files and headers', () => {
     await mkdir(join(dir, 'assets'));
     await writeFile(join(dir, 'index.html'), '<!doctype html><title>Krikbuzz Live</title>');
     await writeFile(join(dir, 'assets', 'index-abc123.js'), 'console.log(1)');
+    await writeFile(join(dir, 'sw.js'), '// worker');
+    await writeFile(join(dir, 'manifest.webmanifest'), '{}');
     app = await listen(createApp({ config, pool: {}, webDir: dir }));
     bare = await listen(createApp({ config, pool: {}, webDir: join(dir, 'nothing') }));
   });
@@ -41,6 +44,23 @@ describe('website files and headers', () => {
   it('lets hashed assets be kept for a year', async () => {
     const res = await get(app, '/assets/index-abc123.js');
     assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  });
+
+  it('serves the service worker and the manifest, always checked again', async () => {
+    for (const [path, type] of [['/sw.js', /javascript/], ['/manifest.webmanifest', /application\/manifest\+json/]]) {
+      const res = await get(app, path);
+      assert.equal(res.status, 200, path);
+      assert.match(res.headers.get('content-type'), type);
+      assert.equal(res.headers.get('cache-control'), 'no-cache');
+    }
+  });
+
+  it('never gives the page in place of a missing website file', async () => {
+    for (const path of ['/sw.js', '/manifest.webmanifest', '/assets/index-old.js']) {
+      const res = await get(bare, path);
+      assert.equal(res.status, 404, path);
+      assert.match(res.headers.get('content-type'), /application\/json/);
+    }
   });
 
   it('keeps JSON 404 answers for unknown paths', async () => {
@@ -81,5 +101,34 @@ describe('website files and headers', () => {
       req.end();
     });
     assert.doesNotMatch(policy, /evil/);
+  });
+});
+
+describe('service worker file list', () => {
+  let dir;
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'krikbuzz-sw-'));
+    await mkdir(join(dir, 'assets'));
+    for (const name of ['index.html', 'assets/a.js', 'assets/f.woff2', 'assets/f.woff', 'sw.js']) {
+      await writeFile(join(dir, name), name);
+    }
+  });
+  after(() => rm(dir, { recursive: true, force: true }));
+
+  const version = () => serviceWorkerFor(dir).match(/const VERSION = '(\w+)'/)[1];
+
+  it('lists the built files, without itself or the old font format', () => {
+    const files = JSON.parse(serviceWorkerFor(dir).match(/const FILES = (.*);/)[1]);
+    assert.deepEqual(files, ['/assets/a.js', '/assets/f.woff2', '/index.html']);
+  });
+
+  it('changes its version when any file changes, and only then', async () => {
+    const first = version();
+    assert.equal(version(), first);
+    await writeFile(join(dir, 'index.html'), 'new page');
+    const second = version();
+    assert.notEqual(second, first);
+    await writeFile(join(dir, 'icon.png'), 'x');
+    assert.notEqual(version(), second);
   });
 });

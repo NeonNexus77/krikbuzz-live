@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { loadGame, storeGame } from '../offline/savedGame.js';
 import {
   announcement,
   applyMessages,
@@ -13,15 +14,25 @@ import {
 const SILENCE_MS = 10_000; // a ball comes every 2.5 s, so this means trouble
 const BURST_MS = 60; // messages this close together are shown in one go
 const LONG_AWAY_MS = 60_000;
+const SAVE_EVERY_MS = 5_000;
+const TRIES_BEFORE_BANNER = 3; // a short break needs no banner
 
 // Keeps the live match up to date: first one normal request, then a WebSocket.
-// status is 'loading', 'error', 'live', 'reconnecting' or 'offline'.
+// status is 'loading', 'error', 'live', 'reconnecting', 'offline' or, with a
+// score that is not live, 'saved'. "stale" then says why and from when.
 export function useLiveMatch() {
-  const [view, setView] = useState({ state: null, status: 'loading', news: '', reconnects: 0 });
+  const [view, setView] = useState({
+    state: null,
+    status: 'loading',
+    stale: null,
+    news: '',
+    reconnects: 0,
+  });
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
-    let state = null;
+    const saved = loadGame();
+    let state = null; // the live game only; the saved one is never added to
     let socket = null;
     let stopped = false;
     let attempt = 0;
@@ -29,6 +40,9 @@ export function useLiveMatch() {
     let shown = false; // has a complete game been on screen?
     let failures = 0; // connections lost before that
     let lastHeard = Date.now();
+    let lastSaved = 0;
+    let starting = false;
+    let unreachable = false; // did the first request fail?
     let queue = [];
     let flushTimer = null;
     let retryTimer = null;
@@ -43,11 +57,30 @@ export function useLiveMatch() {
     };
 
     // While a replay is arriving, the screen keeps what it had: the loading
-    // view at first, the last score after a long absence.
+    // view or saved score at first, the last score after a long absence.
     function showState(changes) {
       if (!isComplete(state)) return;
       shown = true;
       show({ state, ...changes });
+      save();
+    }
+
+    function save(now = false) {
+      if (!shown || !isComplete(state)) return;
+      if (!now && Date.now() - lastSaved < SAVE_EVERY_MS) return;
+      lastSaved = Date.now();
+      storeGame(state, lastHeard);
+    }
+
+    // What to add to the view while there is no connection. Nothing is added
+    // for a short break; only live data takes the banner away again.
+    function notLive() {
+      const unreached = unreachable || attempt >= TRIES_BEFORE_BANNER;
+      const why = !navigator.onLine ? 'offline' : unreached && 'server';
+      if (!why) return {};
+      if (shown) return { stale: { why, at: lastHeard } };
+      if (saved) return { state: saved.state, stale: { why, at: saved.savedAt } };
+      return { stale: { why } };
     }
 
     function flush() {
@@ -58,7 +91,7 @@ export function useLiveMatch() {
       queue = [];
       // Nothing is news while the page is still loading.
       const news = shown && announcement(before, state);
-      showState(news ? { news } : {});
+      showState({ status: 'live', stale: null, reconnects: opened - 1, ...(news && { news }) });
       if (state.gap) reconnect(0); // ask again from the last good ball
     }
 
@@ -76,7 +109,7 @@ export function useLiveMatch() {
     function reconnect(delay = reconnectDelay(attempt++)) {
       drop();
       if (!shown) failures += 1;
-      show({ status: waitingStatus() });
+      show({ status: waitingStatus(), ...notLive() });
       retryTimer = setTimeout(connect, delay);
     }
 
@@ -111,7 +144,8 @@ export function useLiveMatch() {
           heard = true;
           attempt = 0;
           opened += 1;
-          show({ status: 'live', reconnects: opened - 1 });
+          // With no complete game yet, flush says "live" once there is one.
+          if (shown) show({ status: 'live', stale: null, reconnects: opened - 1 });
         }
         queue.push(JSON.parse(event.data));
         flushTimer ??= setTimeout(flush, BURST_MS);
@@ -120,30 +154,49 @@ export function useLiveMatch() {
       watchSilence();
     }
 
+    // The first request. It is repeated by itself until it works.
+    async function start() {
+      if (starting || stopped) return;
+      starting = true;
+      try {
+        const { match } = await api('/matches/demo');
+        if (stopped) return;
+        unreachable = false;
+        state = startState(match);
+        showState({ status: 'reconnecting', stale: null });
+        connect();
+      } catch {
+        unreachable = true;
+        show({ status: 'error', ...notLive() });
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(start, reconnectDelay(attempt++));
+      } finally {
+        starting = false;
+      }
+    }
+
     // The network is back, or the fan has returned to the tab: do not wait.
     function hurry() {
-      if (stopped || !state || !navigator.onLine) return;
+      if (stopped || !navigator.onLine) return;
+      if (!state) return start();
       const healthy = socket?.readyState === WebSocket.OPEN && Date.now() - lastHeard < SILENCE_MS;
       if (!healthy) reconnect(0);
     }
     const wentOffline = () => {
+      save(true);
       drop();
-      show({ status: shown ? 'offline' : 'error' });
+      show({ status: shown ? 'offline' : 'error', ...notLive() });
     };
-    const becameVisible = () => document.visibilityState === 'visible' && hurry();
+    const visibilityChanged = () => (document.visibilityState === 'visible' ? hurry() : save(true));
+    const leaving = () => save(true);
     addEventListener('online', hurry);
     addEventListener('offline', wentOffline);
-    document.addEventListener('visibilitychange', becameVisible);
+    addEventListener('pagehide', leaving);
+    document.addEventListener('visibilitychange', visibilityChanged);
 
-    show({ status: 'loading' });
-    api('/matches/demo')
-      .then(({ match }) => {
-        if (stopped) return;
-        state = startState(match);
-        showState({ status: 'reconnecting' });
-        connect();
-      })
-      .catch(() => show({ status: 'error' }));
+    show({ status: 'loading', stale: null });
+    if (!navigator.onLine) show({ status: 'error', ...notLive() });
+    start();
 
     return () => {
       stopped = true;
@@ -151,9 +204,12 @@ export function useLiveMatch() {
       clearTimeout(flushTimer);
       removeEventListener('online', hurry);
       removeEventListener('offline', wentOffline);
-      document.removeEventListener('visibilitychange', becameVisible);
+      removeEventListener('pagehide', leaving);
+      document.removeEventListener('visibilitychange', visibilityChanged);
     };
   }, [tries]);
 
-  return { ...view, retry: () => setTries((n) => n + 1) };
+  // A score with a reason for being old must never be labelled as live.
+  const status = view.state && view.stale ? 'saved' : view.status;
+  return { ...view, status, retry: () => setTries((n) => n + 1) };
 }

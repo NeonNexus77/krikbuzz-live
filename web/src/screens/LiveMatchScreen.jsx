@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import Scoreboard from '../board/Scoreboard.jsx';
+import { NothingSaved, StaleBanner } from '../parts/Stale.jsx';
 import { ErrorBox, Loading } from '../parts/States.jsx';
 import AskTab from '../tabs/AskTab.jsx';
 import ChatTab from '../tabs/ChatTab.jsx';
@@ -8,8 +9,16 @@ import LiveTab from '../tabs/LiveTab.jsx';
 import PredictTab from '../tabs/PredictTab.jsx';
 import Tabs from '../tabs/Tabs.jsx';
 
+const NEEDS_INTERNET = {
+  predict: 'Predictions need the internet.',
+  chat: 'Fan chat needs the internet. What you typed is kept.',
+  ask: 'Ask the match needs the internet. What you typed is kept.',
+  leaderboard: 'The leaderboard needs the internet.',
+};
+
 export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
-  const { state, status, reconnects, news } = live;
+  const { state, status, stale, reconnects, news } = live;
+  const connectedTab = stale ? null : tab; // the tabs that need the server
 
   // A new tab starts at the top: the old scroll position means nothing in it.
   const shownTab = useRef(tab);
@@ -23,16 +32,19 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
       <h1 className="hidden" tabIndex="-1">
         Live match
       </h1>
-      {!state && status === 'error' && <ErrorBox retry={live.retry} />}
+      {!state && status === 'error' &&
+        (stale ? <NothingSaved why={stale.why} retry={live.retry} /> : <ErrorBox retry={live.retry} />)}
       {!state && status !== 'error' && <Loading rows={6} />}
       {state && (
         <>
+          {stale && <StaleBanner stale={stale} />}
           <Scoreboard balls={state.balls} teams={state.teams} status={status} compact={tab !== 'live'} />
           <p className="quiet simulated">A simulated match between invented teams.</p>
           <Tabs current={tab} />
           <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-            {tab === 'live' && <LiveTab state={state} auth={auth} />}
-            {tab === 'predict' && (
+            {tab === 'live' && <LiveTab state={state} auth={auth} stale={stale} />}
+            {stale && tab !== 'live' && <p className="notice">{NEEDS_INTERNET[tab]}</p>}
+            {connectedTab === 'predict' && (
               <PredictTab
                 state={state}
                 auth={auth}
@@ -40,9 +52,9 @@ export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
                 connected={status === 'live'}
               />
             )}
-            {tab === 'chat' && <ChatTab live={state.chat} auth={auth} refreshKey={reconnects} chat={chat} />}
-            {tab === 'ask' && <AskTab {...ask} />}
-            {tab === 'leaderboard' && (
+            {connectedTab === 'chat' && <ChatTab live={state.chat} auth={auth} refreshKey={reconnects} chat={chat} />}
+            {connectedTab === 'ask' && <AskTab {...ask} />}
+            {connectedTab === 'leaderboard' && (
               <LeaderboardTab auth={auth} boardVersion={state.boardVersion} refreshKey={reconnects} />
             )}
           </div>

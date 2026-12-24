@@ -511,3 +511,9 @@ main.with-tabs {
     padding-bottom: 12px;
   }
 }
+
+/* The banner over a score that is not live. */
+.stale {
+  margin-block: 0 8px;
+  border-color: var(--text);
+}
