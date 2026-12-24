@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { answerQuestion, REFUSAL } from '../src/ai/answerQuestion.js';
+import { keywordStat } from '../src/domain/askKeywords.js';
 import { closestNames, editDistance } from '../src/domain/closestName.js';
 import { applyBall, startInnings } from '../src/domain/inningsState.js';
 import { findTeam, TEAMS } from '../src/domain/teams.js';
@@ -95,4 +96,28 @@ describe('ask: names spelled a little wrong', () => {
       }
     }
   });
+});
+
+describe('everyday ways to ask about a player, without any AI', () => {
+  const teams = ['Pebble Pelicans', 'Monsoon Mantas'];
+  const phrases = {
+    playerBatting: ['how many runs did X make', 'how many runs has X made', 'how many runs did X get',
+      'how many sixes has X hit', 'how is X doing', 'how is X playing', 'how did X bat', 'has X batted',
+      'how was X dismissed', 'is X still batting', 'tell me about X', 'what about X',
+      'so how many runs did X make today', 'how many boundaries did X hit'],
+    playerBowling: ['how did X bowl', 'how many wickets did X get', 'how many wickets has X taken',
+      'how many runs did X give', 'how many runs has X conceded'],
+  };
+  for (const [stat, questions] of Object.entries(phrases)) {
+    for (const question of questions) {
+      it(question, () => {
+        const expected = { stat, params: { player: 'Mihir Galvanker' } };
+        assert.deepEqual(keywordStat(question.replace('X', 'Mihir Galvanker'), teams), expected);
+        const near = closestNames(question.replace('X', 'Mihir Galvanke'), teams);
+        assert.equal(near.choices, null);
+        assert.deepEqual(keywordStat(near.question, teams), expected);
+        assert.equal(keywordStat(question.replace('X', 'Virat Kohli'), teams), null);
+      });
+    }
+  }
 });

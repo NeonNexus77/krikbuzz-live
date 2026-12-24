@@ -13,7 +13,7 @@ const words = (text) => new Set(text.trim().split(/\s+/));
 const FILLER = words(`what whats is are the a an of in on at for so far now right currently please tell
   me who has have had how many much was were did do does this that match game today their they it
   there been by any number and s inning innings kya hai hain ka ki ke ne kaun kon kis kisne kitne
-  kitna kitni batao bata abhi tak mein me ye yeh se hua hue raha rahe tha the`);
+  kitna kitni batao bata abhi tak mein me ye yeh se hua hue raha rahe tha the so hey today`);
 
 // Each rule: the stat, a pattern the question must contain, the other words it
 // may use, and sometimes a pattern it must not contain. The first rule that fits
@@ -44,11 +44,12 @@ const RULES = [
   rule('oversLeft', /(overs?|balls?) (are |is )?(left|remaining|bache|baki|baaki)|(bache|baki|baaki) (overs?|balls?)/,
     'overs over balls ball left remaining bache bachi baki baaki'),
   rule('overRuns', /./, 'over runs run scored score came happened bane made went conceded'),
-  rule('playerBowling', /bowl|wicket|figures|overs|concede/,
-    'bowl bowling bowled wickets wicket take taken took overs concede conceded runs run figures given liye how', WHO),
+  rule('playerBowling', /bowl|wicket|figures|overs|concede|\bdid give\b|\bgave\b|\bgiven\b/,
+    'bowl bowling bowled wickets wicket take taken took overs concede conceded runs run figures give gave given get got liye how', WHO),
   rule('playerBatting', /./,
     `runs run score scored batting balls face faced fours sixes hit made banaye banaya out get got performance
-    doing performing performed perform going kaisa khel`),
+    doing performing performed perform going kaisa khel make makes making smash smashed bat batted play
+    playing played still dismissed boundary boundaries about show`),
   rule('target', /target|\bneed(s|ed)?\b|required|chahiye|chahie|\bchas(e|ing)\b|lakshya|how many more/,
     'target need needs needed required chahiye chahie chase chasing runs run win to balls ball more get score lakshya jeetne liye team'),
   rule('extras', /\bextras?\b|\bwides?\b|\bno ?balls?\b|\bbyes?\b/,
@@ -64,7 +65,7 @@ const RULES = [
     'teams team playing play khel vs which between'),
   rule('wickets', /wickets?\b/, 'wickets wicket fallen fell lost down gire gira gaye gone out total'),
   rule('score', /\bscore(board|card)?\b|how many runs|kitne runs?|kitna runs?/,
-    'score scoreboard scorecard runs run banaye banaya made scored team current total'),
+    'score scoreboard scorecard runs run banaye banaya make made scored team current total'),
 ];
 
 // Every word the keyword step knows.
