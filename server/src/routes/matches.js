@@ -1,26 +1,17 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../auth/middleware.js';
 import { ballsAfter, ballsOfRound } from '../db/ballStore.js';
-import { finishedRound, parseSince } from '../domain/requestValues.js';
+import { parseSince } from '../domain/requestValues.js';
+import { nextOver } from '../domain/predictions.js';
 import { matchScorecard, shortScores } from '../domain/scorecard.js';
 import { MATCH_ID } from '../sim/engine.js';
+import { findGame } from './findGame.js';
 
 // Reading needs no login. Nothing here reads prepared_innings (upcoming balls).
 // The previous and current game are answered from memory ("recent"), because
 // reading them from the database for every page load uses up its free transfer.
 export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
   const router = Router();
-
-  // "demo" is the game being played; "demo-12" is finished game 12.
-  // Returns null for anything else.
-  async function findGame(id) {
-    const games = await recent.games();
-    if (id === MATCH_ID) {
-      return games.find((game) => game.status === 'live') ?? null;
-    }
-    const round = finishedRound(MATCH_ID, id);
-    return games.find((game) => game.round === round && game.status === 'finished') ?? null;
-  }
 
   function summary(id, game, scores) {
     return {
@@ -49,7 +40,7 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
 
   router.get('/:id', async (req, res) => {
     const { id } = req.params;
-    const game = await findGame(id);
+    const game = await findGame(recent, id);
     if (!game) return notFound(res);
 
     const live = id === MATCH_ID;
@@ -60,7 +51,10 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
     const lastSeq = recent.lastSeq();
     const card = matchScorecard(balls);
     const match = { ...summary(id, game, shortScores(card)), ...card };
-    if (live) match.lastSeq = lastSeq;
+    if (live) {
+      match.lastSeq = lastSeq;
+      match.nextOver = nextOver(balls);
+    }
     res.json({ match });
   });
 
@@ -71,7 +65,7 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
     }
 
     const { id } = req.params;
-    const game = await findGame(id);
+    const game = await findGame(recent, id);
     if (!game) return notFound(res);
 
     let balls;
@@ -98,7 +92,7 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
       if (id === MATCH_ID) {
         return res.json({ ball: await engine.bowlNextBall() });
       }
-      if (await findGame(id)) {
+      if (await findGame(recent, id)) {
         return res.status(409).json({ error: 'This match has finished' });
       }
       notFound(res);

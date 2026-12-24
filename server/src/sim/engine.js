@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { insertBalls } from '../db/ballStore.js';
+import { scoreOver } from '../db/predictionStore.js';
 import { withTransaction } from '../db/transaction.js';
+import { BALLS_PER_OVER } from '../domain/rules.js';
 import { deleteOldGames, finishGame, playHistory, startGame } from './games.js';
 import { isPrepared, loadPreparedBall, prepareInnings } from './preparedInnings.js';
 import { secureRandom } from './random.js';
@@ -123,7 +125,14 @@ async function bowl(db, random) {
   });
   position += 1;
 
-  if (position === prepared.length) {
+  // Score the fans' predictions when this ball ended its over: the 6th legal
+  // ball, or the last ball of the innings. Other balls cost no extra query.
+  const inningsEnded = position === prepared.length;
+  if (inningsEnded || (ball.legal && ball.ball === BALLS_PER_OVER)) {
+    await scoreOver(db, { matchId: MATCH_ID, round, innings, over: ball.over, inningsEnded });
+  }
+
+  if (inningsEnded) {
     if (innings === 2) {
       await finishGame(db, MATCH_ID, round);
       await openGame(db, round + 1, random);

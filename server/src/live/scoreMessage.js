@@ -1,3 +1,4 @@
+import { nextOver } from '../domain/predictions.js';
 import { matchScorecard } from '../domain/scorecard.js';
 
 // The short scorecard sent over the WebSocket, from all balls of one game.
@@ -17,5 +18,6 @@ export function scoreMessage(balls) {
     target: card.target,
     runsNeeded: card.runsNeeded,
     result: card.result,
+    nextOver: nextOver(balls), // the first over fans can still predict
   };
 }

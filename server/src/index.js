@@ -3,6 +3,8 @@ import { ensureAdmin } from './auth/admin.js';
 import { loadConfig } from './config.js';
 import { applySchema } from './db/applySchema.js';
 import { createPool } from './db/pool.js';
+import { createLeaderboard } from './live/leaderboardCache.js';
+import { createPredictionUpdates } from './live/predictionUpdates.js';
 import { createRecentBalls } from './live/recentBalls.js';
 import { createEngine } from './sim/engine.js';
 import { createLoop } from './sim/loop.js';
@@ -20,8 +22,11 @@ async function main() {
   const recent = createRecentBalls({ pool, engine });
   await recent.start(); // load the recent balls before serving anyone
 
-  const app = createApp({ config, pool, engine, recent });
+  const leaderboard = createLeaderboard({ pool, recent });
+  const app = createApp({ config, pool, engine, recent, leaderboard });
   const live = createLiveServer({ pool, recent, maxConnections: config.maxWsConnections });
+  // After the live server, so that each ball is sent before what follows it.
+  const updates = createPredictionUpdates({ pool, recent, live, leaderboard });
   const server = app.listen(config.port, (err) => {
     if (err) fail(err); // for example, the port is already in use
     else {
@@ -44,6 +49,7 @@ async function main() {
     live.close(); // clients reconnect to the next server
     server.close(async () => {
       await Promise.all([loopStopped, recentStopped]);
+      await updates.settled(); // it may still be reading the database
       await pool.end();
       process.exit(0);
     });

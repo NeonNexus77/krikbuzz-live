@@ -1,9 +1,11 @@
 import express from 'express';
 import { createLoginLimiter } from './auth/loginLimiter.js';
+import { createLeaderboard } from './live/leaderboardCache.js';
 import { createRecentBalls } from './live/recentBalls.js';
 import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { createMatchesRouter } from './routes/matches.js';
+import { createPredictionsRouter } from './routes/predictions.js';
 import { createEngine } from './sim/engine.js';
 
 // Builds the app but does not start listening, so tests can use it too.
@@ -14,6 +16,7 @@ export function createApp({
   loginLimiter = createLoginLimiter(),
   engine = createEngine({ pool }),
   recent = createRecentBalls({ pool, engine }),
+  leaderboard = createLeaderboard({ pool, recent }),
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -26,6 +29,10 @@ export function createApp({
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret: config.jwtSecret, loginLimiter }));
 
   app.use('/api/matches', createMatchesRouter({ pool, jwtSecret: config.jwtSecret, engine, recent }));
+  app.use(
+    '/api/matches',
+    createPredictionsRouter({ pool, jwtSecret: config.jwtSecret, recent, leaderboard }),
+  );
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });

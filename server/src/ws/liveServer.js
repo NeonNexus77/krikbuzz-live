@@ -134,7 +134,14 @@ export function createLiveServer({
     }
   }
 
+  // Sends one message to every live demo client. It is turned into text once.
+  function broadcast(message) {
+    const text = JSON.stringify(message);
+    for (const client of liveClients) send(client.ws, text, maxBuffered);
+  }
+
   return {
+    broadcast,
     attach(server) {
       server.on('upgrade', (req, socket, head) => {
         handleUpgrade(req, socket, head).catch((err) => {

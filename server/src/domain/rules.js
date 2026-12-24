@@ -1,6 +1,7 @@
 // The numbers of a T20 innings, used by the simulator and the scorecard.
 export const BALLS_PER_OVER = 6;
 export const BALLS_PER_INNINGS = 120;
+export const OVERS_PER_INNINGS = BALLS_PER_INNINGS / BALLS_PER_OVER;
 export const MAX_WICKETS = 10;
 export const MAX_OVERS_PER_BOWLER = 4;
 

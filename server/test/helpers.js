@@ -21,6 +21,7 @@ export async function openTestDatabase() {
     throw new Error(`Refusing to run tests: database "${rows[0].name}" has no "test" in its name`);
   }
   await applySchema(pool);
+  await pool.query('DELETE FROM predictions'); // first: each one belongs to a user
   await pool.query('DELETE FROM users');
   for (const table of ['matches', 'games', 'balls', 'prepared_innings']) {
     await pool.query(`DELETE FROM ${table}`);

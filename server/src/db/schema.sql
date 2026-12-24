@@ -1,5 +1,18 @@
 -- Safe to run again and again: it runs every time the server starts.
 
+-- The matches section must stay first. Changing this table first makes a
+-- starting server wait until the old server (still bowling during a deploy) has
+-- finished its ball, instead of the two blocking each other. It is also above
+-- users, because saving a prediction locks the match row and then checks the user.
+CREATE TABLE IF NOT EXISTS matches (
+  id        TEXT PRIMARY KEY,
+  round     INTEGER NOT NULL,           -- the game being played
+  innings   INTEGER NOT NULL,           -- 1 or 2
+  position  INTEGER NOT NULL,           -- balls already bowled in this innings
+  last_seq  INTEGER NOT NULL            -- goes up by 1 per ball, never restarts
+);
+ALTER TABLE matches ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email         TEXT NOT NULL,
@@ -16,18 +29,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
 -- security with no rules blocks that. Our server owns the table, so it is
 -- not affected.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-
--- The matches section must stay above the other match tables. Changing this
--- table first makes a starting server wait until the old server (still bowling
--- during a deploy) has finished its ball, instead of the two blocking each other.
-CREATE TABLE IF NOT EXISTS matches (
-  id        TEXT PRIMARY KEY,
-  round     INTEGER NOT NULL,           -- the game being played
-  innings   INTEGER NOT NULL,           -- 1 or 2
-  position  INTEGER NOT NULL,           -- balls already bowled in this innings
-  last_seq  INTEGER NOT NULL            -- goes up by 1 per ball, never restarts
-);
-ALTER TABLE matches ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE IF NOT EXISTS games (
   match_id TEXT NOT NULL,
@@ -76,3 +77,23 @@ CREATE TABLE IF NOT EXISTS prepared_innings (
   PRIMARY KEY (match_id, round, innings)
 );
 ALTER TABLE prepared_innings ENABLE ROW LEVEL SECURITY;
+
+-- Rows are never deleted, not even with old games: the leaderboard adds up all
+-- games and never resets.
+CREATE TABLE IF NOT EXISTS predictions (
+  id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users (id),
+  match_id    TEXT NOT NULL,
+  round       INTEGER NOT NULL,
+  innings     INTEGER NOT NULL CHECK (innings IN (1, 2)),
+  over_number INTEGER NOT NULL,
+  bucket      TEXT NOT NULL CHECK (bucket IN ('0-5', '6-10', '11+')),
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'scored', 'void')),
+  points      INTEGER NOT NULL DEFAULT 0,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, match_id, round, innings, over_number) -- one per fan per over
+);
+-- For scoring an over and counting its picks.
+CREATE INDEX IF NOT EXISTS predictions_over_idx
+  ON predictions (match_id, round, innings, over_number);
+ALTER TABLE predictions ENABLE ROW LEVEL SECURITY;

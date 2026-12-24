@@ -18,7 +18,11 @@ async function expectedScore(ctx, round, upTo = null) {
   const { battingTeam, runs, wickets, overs, runRate } = now;
   const { target, runsNeeded, result } = card;
   const innings = card.innings.length;
-  return { type: 'score', round, innings, battingTeam, runs, wickets, overs, runRate, target, runsNeeded, result };
+  const last = balls.at(-1);
+  let next = last.over < 20 ? { innings, over: last.over + 1 } : null;
+  if (innings === 1 && (target !== null || next === null)) next = { innings: 2, over: 1 };
+  if (result) next = null;
+  return { type: 'score', round, innings, battingTeam, runs, wickets, overs, runRate, target, runsNeeded, result, nextOver: next };
 }
 
 describe('websocket', () => {
