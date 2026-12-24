@@ -13,7 +13,7 @@ export async function replayDemo(client, options) {
   // since=0 means a new fan: only the previous and current game (like REST).
   if (client.lastSent === 0) client.lastSent = recent.firstSeq() - 1;
   // A since beyond the newest ball would never match a live ball. The check is
-  // against the database, because our memory can be half a second behind it.
+  // against the database, because our memory can be a few seconds behind it.
   else if (client.lastSent > recent.lastSeq()) {
     client.lastSent = Math.min(client.lastSent, await recent.databaseLastSeq());
   }
