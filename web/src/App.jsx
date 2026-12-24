@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import LoginDialog from './auth/LoginDialog.jsx';
 import { useAuth } from './auth/useAuth.js';
 import { useChatOutbox } from './chat/useChatOutbox.js';
@@ -14,6 +14,7 @@ export default function App() {
   const route = useHashRoute();
   const auth = useAuth();
   const [answers, setAnswers] = useSessionList('krikbuzz-answers'); // Ask answers
+  const [asking, setAsking] = useState(false); // a question is on its way
   const chat = useChatOutbox(); // here, so a change of screen loses no text
   const main = useRef(null);
   const screen = route.screen + (route.id ?? '');
@@ -56,7 +57,7 @@ export default function App() {
         {route.screen === 'finished' && <FinishedMatchScreen key={route.id} id={route.id} />}
         {route.screen === 'missing' && <NotFound />}
         {(route.screen === 'matches' || route.screen === 'live') && (
-          <Current route={route} auth={auth} ask={{ answers, setAnswers }} chat={chat} />
+          <Current route={route} auth={auth} ask={{ answers, setAnswers, waiting: asking, setWaiting: setAsking }} chat={chat} />
         )}
       </main>
       <LoginDialog auth={auth} />

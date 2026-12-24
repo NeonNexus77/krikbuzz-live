@@ -403,6 +403,44 @@ main.with-tabs {
   width: 100%;
 }
 
+.mic,
+.read {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.mic.on {
+  border: 2px solid var(--text);
+}
+
+.listening {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.listening:empty {
+  margin: 0;
+}
+
+.voice-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* The answer and its speaker button side by side, so it takes no extra line. */
+.answers li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  align-items: end;
+}
+
+.answers li > b {
+  grid-column: 1 / -1;
+}
+
 .examples {
   display: flex;
   flex-wrap: wrap;

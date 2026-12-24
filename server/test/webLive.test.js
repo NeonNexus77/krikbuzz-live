@@ -13,6 +13,8 @@ import {
 } from '../../web/src/live/liveState.js';
 import { atCrease, chip, feedItems, lockedOver, openOver, pickState, stillOpen } from '../../web/src/live/overInfo.js';
 import { parseRoute } from '../../web/src/useHashRoute.js';
+import { chooseVoice } from '../../web/src/voice/speak.js';
+import { errorText, heardText, SPOKEN_LIMIT } from '../../web/src/voice/voiceText.js';
 import { scriptBalls } from './scripted.js';
 
 // The pure logic of the website. None of this needs a database or a browser.
@@ -282,5 +284,35 @@ describe('chat merging and addresses', () => {
     assert.deepEqual(parseRoute('#/match/demo-12'), { screen: 'finished', id: 'demo-12' });
     assert.equal(parseRoute('#/match/other').screen, 'missing');
     assert.equal(parseRoute('#/match/demo/x').screen, 'missing');
+  });
+});
+
+describe('website: voice', () => {
+  it('explains every error in plain words and keeps typing possible', () => {
+    for (const [code, words] of [
+      ['not-allowed', /Allow it/],
+      ['no-speech', /did not hear/],
+      ['audio-capture', /No working microphone/],
+      ['network', /internet/],
+      ['anything-else', /did not work/],
+      [undefined, /did not work/],
+    ]) {
+      assert.match(errorText(code), words);
+      assert.match(errorText(code), /You can always type/);
+    }
+  });
+
+  it('joins the words heard and keeps them within the limit', () => {
+    const results = (...texts) => texts.map((transcript) => [{ transcript }]);
+    assert.equal(heardText(results('what is ', 'the score ')), 'what is the score');
+    assert.equal(heardText(results('a'.repeat(500))).length, SPOKEN_LIMIT);
+  });
+
+  it('chooses an Indian English voice if there is one', () => {
+    const us = { lang: 'en-US' };
+    const india = { lang: 'en_IN' };
+    assert.equal(chooseVoice([us, india]), india);
+    assert.equal(chooseVoice([us]), null);
+    assert.equal(chooseVoice([]), null);
   });
 });

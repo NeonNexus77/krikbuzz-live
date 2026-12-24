@@ -1,4 +1,5 @@
 import { keywordStat } from '../domain/askKeywords.js';
+import { closestNames } from '../domain/closestName.js';
 import { statSentence } from '../domain/askStats.js';
 import { numbersIn } from '../domain/checkSentence.js';
 import { namesIn } from '../domain/names.js';
@@ -17,9 +18,22 @@ export async function answerQuestion({ question, balls, teams, askModel, mayUseA
   let allowed;
   const ai = () => (allowed ??= mayUseAI()); // asked once per question, if at all
 
+  let asked = question;
   let picked = keywordStat(question, teams);
-  if (!picked && worthAsking(question) && ai()) {
-    picked = await pickStat(askModel, question, teams);
+  // Not understood as written: perhaps a name is spelled a little wrong.
+  const near = picked ? null : closestNames(question, teams);
+  if (near?.choices) {
+    // Two names fit: ask which, but only if the answer would then be known.
+    if (keywordStat(near.question, teams)) {
+      const [first, second] = near.choices;
+      return { answer: `Did you mean ${first} or ${second}?`, stat: null, by: 'ready-made' };
+    }
+  } else if (near) {
+    asked = near.question;
+    picked = keywordStat(asked, teams);
+  }
+  if (!picked && worthAsking(asked) && ai()) {
+    picked = await pickStat(askModel, asked, teams);
   }
   if (!picked) return { answer: REFUSAL, stat: null, by: 'ready-made' };
 

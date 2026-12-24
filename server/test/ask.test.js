@@ -208,7 +208,7 @@ const OUTSIDE = [
   'who is going to win',
   'who is the best captain',
   'top scorer in 1998',
-  'what is Velkarr score', // a typo is not guessed
+  'what is Vxlkxr score', // too far from every name
   'score of Lantern Lynxes', // not playing
   'how many runs did Kestrel score', // not playing
   'who did not score',
