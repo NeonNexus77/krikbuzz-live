@@ -13,6 +13,8 @@ const REAL = words(`virat kohli rohit sharma dhoni sachin tendulkar bumrah shubm
   pandya rishabh pant rahul ishan kishan ashwin shami siraj jaiswal yadav shreyas iyer kuldeep steve smith
   warner cummins root stokes kane williamson babar azam villiers gayle sanju samson gaikwad axar patel`);
 
+export const isRealName = (word) => REAL.has(word.toLowerCase().replace(/['’]s$/, ''));
+
 // How a name roughly sounds: its consonants. Spellings that sound alike are made
 // one, and an "h" inside a word is hardly heard.
 export function soundOf(word) {
@@ -34,7 +36,7 @@ function soundsLike(heard, name) {
 }
 
 // The one run of unknown words in the question, which should be the name.
-function unknownRun(question) {
+export function unknownRun(question) {
   const runs = [];
   let run = null;
   for (const match of question.matchAll(/([\p{L}\p{M}\p{N}]+)(?:['’]s\b)?/gu)) {

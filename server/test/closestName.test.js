@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { answerQuestion, REFUSAL } from '../src/ai/answerQuestion.js';
+import { answerQuestion } from '../src/ai/answerQuestion.js';
 import { keywordStat } from '../src/domain/askKeywords.js';
 import { closestNames, editDistance } from '../src/domain/closestName.js';
 import { applyBall, startInnings } from '../src/domain/inningsState.js';
 import { findTeam, TEAMS } from '../src/domain/teams.js';
+import { REFUSED } from './refused.js';
 
 const ALL = TEAMS.map((t) => t.name);
 const PELICANS = ['Pebble Pelicans', 'Banyan Badgers'];
@@ -86,7 +87,7 @@ describe('ask: names spelled a little wrong', () => {
       for (const question of [`${person} score`, `how many runs has ${person} scored`, `${person} economy`]) {
         assert.equal(closestNames(question, ALL), null, question);
         for (let i = 0; i < ALL.length; i += 2) {
-          assert.equal((await ask(question, [ALL[i], ALL[i + 1]])).answer, REFUSAL, question);
+          assert.match((await ask(question, [ALL[i], ALL[i + 1]])).answer, REFUSED, question);
         }
       }
       // And each part of the name alone. "Ishan" is left out: said alone, it

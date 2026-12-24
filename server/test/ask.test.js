@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test';
-import { answerQuestion, REFUSAL } from '../src/ai/answerQuestion.js';
+import { answerQuestion } from '../src/ai/answerQuestion.js';
 import { createAskLimiter } from '../src/ai/askLimiter.js';
 import { createAskModel } from '../src/ai/models.js';
 import { STATS } from '../src/domain/askStats.js';
 import { applyBall, startInnings } from '../src/domain/inningsState.js';
 import { findTeam } from '../src/domain/teams.js';
+import { REFUSED } from './refused.js';
 import { answers, hangs, startFakeGoogle } from './fakeGoogle.js';
 import { startLive } from './liveHelpers.js';
 
@@ -229,7 +230,7 @@ describe('ask: what must be refused', () => {
 
   it('is not answered by keywords, nor by a model that guesses', async () => {
     for (const question of OUTSIDE) {
-      assert.equal((await ask(question)).answer, REFUSAL, question);
+      assert.match((await ask(question)).answer, REFUSED, question);
       for (const pick of WRONG_PICKS) {
         // "who did not score" and similar have nothing code can check, so
         // there the model has to say "none".
@@ -238,7 +239,6 @@ describe('ask: what must be refused', () => {
         assert.equal(got.stat, null, `${question} -> ${pick.stat}`);
       }
     }
-    assert.doesNotMatch(REFUSAL, /\d/);
   });
 
   it("takes the model's choice only if every part is in our lists and in the question", async () => {
@@ -469,7 +469,7 @@ describe('ask: things speech recognition gets wrong, and innings and overs', () 
     for (const word of ['ends', 'rounds']) {
       assert.equal((await ask(`how many ${word} has Velkar scored`)).stat, 'playerBatting', word);
     }
-    assert.equal((await ask('how many ends does code')).answer, REFUSAL);
+    assert.match((await ask('how many ends does code')).answer, REFUSED);
   });
 
   it('says which innings it is', async () => {
@@ -482,7 +482,7 @@ describe('ask: things speech recognition gets wrong, and innings and overs', () 
     assert.match((await ask('which innings', CHASING)).answer, /second innings: Copper Comets/);
     assert.match((await ask('which innings', FIRST)).answer, /innings break/);
     assert.match((await ask('which innings', DONE)).answer, /finished/);
-    assert.equal((await ask('which innings did Kohli play')).answer, REFUSAL);
+    assert.match((await ask('which innings did Kohli play')).answer, REFUSED);
   });
 
   it('says how many overs have passed, and still refuses the net run rate', async () => {
@@ -490,6 +490,6 @@ describe('ask: things speech recognition gets wrong, and innings and overs', () 
       assert.match((await ask(question)).answer, /in 2\.0 overs/, question);
     }
     assert.equal((await ask('how many overs has Morrow bowled')).stat, 'playerBowling');
-    assert.equal((await ask('what is the net run rate')).answer, REFUSAL);
+    assert.match((await ask('what is the net run rate')).answer, REFUSED);
   });
 });

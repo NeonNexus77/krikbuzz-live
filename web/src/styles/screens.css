@@ -437,6 +437,12 @@ main.with-tabs {
   align-items: end;
 }
 
+/* "I can't answer that" is quieter than a real answer. */
+.answers li.refusal {
+  background: transparent;
+  color: var(--quiet);
+}
+
 .answers li > b {
   grid-column: 1 / -1;
 }

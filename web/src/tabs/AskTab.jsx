@@ -52,8 +52,10 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
   }, []);
 
   function addAnswer(asked, reply, spoken) {
-    const id = answers.length + 1;
-    setAnswers((old) => [{ question: asked, ...reply }, ...old]);
+    const id = Date.now();
+    // Refusals do not pile up: a new one takes the place of the last one.
+    const stays = (old) => reply.stat !== null || old.stat !== null;
+    setAnswers((old) => [{ id, question: asked, ...reply }, ...old.filter(stays)]);
     if (spoken && here.current && !document.hidden) readAloud(reply.answer, id);
   }
 
@@ -181,9 +183,9 @@ export default function AskTab({ answers, setAnswers, waiting, setWaiting, quest
         {waiting && !working && <p className="notice">Looking at the match…</p>}
         <ul className="answers">
           {answers.map((item, i) => {
-            const id = answers.length - i;
+            const id = item.id ?? i; // answers saved by an older page have none
             return (
-              <li key={id} className="panel">
+              <li key={id} className={item.stat === null ? 'panel refusal' : 'panel'}>
                 <b>{item.question}</b>
                 <p>
                   {item.answer}
