@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, mock } from 'node:test';
 import { createToken } from '../src/auth/token.js';
 import { inningsScorecard } from '../src/domain/scorecard.js';
 import { createEngine } from '../src/sim/engine.js';
@@ -50,6 +50,7 @@ describe('matches API', () => {
     assert.equal(demo.lastSeq, await lastSeq());
     const current = (await get('/api/matches/demo/balls')).body.balls.filter((b) => b.round === 4);
     assert.deepEqual(demo.innings, [inningsScorecard(current)]);
+    assert.equal(demo.firstSeq, current[0].seq);
 
     const old = (await get('/api/matches/demo-2')).body.match;
     assert.equal(old.status, 'finished');
@@ -99,6 +100,15 @@ describe('matches API', () => {
       assert.equal((await get(`/api/matches/${id}/balls`)).status, 404, id);
       assert.equal((await simulate(id, admin)).status, 404, id);
     }
+  });
+
+  it('says where a game with no ball yet will begin', async () => {
+    const { recent } = app;
+    const only = mock.method(recent, 'ballsOfRound', () => []);
+    const demo = (await get('/api/matches/demo')).body.match;
+    only.mock.restore();
+    assert.equal(demo.round, 4);
+    assert.equal(demo.firstSeq, demo.lastSeq + 1);
   });
 
   it('lets only an admin simulate', async () => {

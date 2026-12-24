@@ -1,0 +1,334 @@
+/* Colours. The dark theme only changes these. */
+:root {
+  --page: #eef3ef;
+  --surface: #fff;
+  --text: #10241c;
+  --quiet: #47594f;
+  --line: #cbd8cf;
+  --board: #0e3b2c;
+  --plate: #07281d;
+  --paint: #f4f1e4;
+  --paint-quiet: #b9d0c3;
+  --green: #0e6b47;
+  --on-green: #fff;
+  --green-text: #0b5c3d;
+  --red: #b3132b;
+  --red-text: #b3132b;
+  --amber: #f2b705;
+  --own: #e2f1e8;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b1511;
+    --surface: #13211b;
+    --text: #e6eee9;
+    --quiet: #a9bcb1;
+    --line: #2c4237;
+    --board: #0e3b2c;
+    --plate: #06231a;
+    --green: #35b57f;
+    --on-green: #06150f;
+    --green-text: #6fd3a5;
+    --red-text: #ff8f9b;
+    --own: #173a2a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+header,
+main,
+body > #root > .notice {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-inline: 12px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+}
+
+.name {
+  font: 700 26px 'Barlow Condensed', sans-serif;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+header button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.who span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+main {
+  padding-bottom: 32px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 20px 0 8px;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  font-size: 17px;
+}
+
+p {
+  margin: 8px 0;
+}
+
+a {
+  color: var(--green-text);
+}
+
+small {
+  font-size: 0.8em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #10241c;
+}
+
+h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Read by screen readers, not seen. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.problem {
+  color: var(--red-text);
+  font-weight: 600;
+}
+
+.problem:empty,
+.message:empty {
+  margin: 0;
+}
+
+.panel,
+.notice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-block: 12px;
+}
+
+.panel > h3:first-child {
+  margin-top: 0;
+}
+
+body > #root > .notice {
+  margin-block: 0 8px;
+}
+
+button,
+.button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.main {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-green);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.link {
+  border: 0;
+  background: none;
+  color: var(--green-text);
+  text-decoration: underline;
+}
+
+.wide {
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+input {
+  font: inherit; /* 16px, so that phones do not zoom in */
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog {
+  width: min(400px, calc(100vw - 24px));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 16px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+dialog label {
+  display: block;
+  margin-block: 10px;
+  font-weight: 600;
+}
+
+dialog label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+dialog .check input {
+  width: 20px;
+  min-height: 20px;
+}
+
+dialog form .main {
+  width: 100%;
+}
+
+.placeholder {
+  height: 48px;
+  margin-block: 10px;
+  border-radius: 8px;
+  background: var(--line);
+  opacity: 0.5;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  text-align: right;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th:first-child,
+tbody th {
+  text-align: left;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+th small {
+  display: block;
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+tr.own {
+  background: var(--own);
+}
+
+tr.pinned {
+  border-top: 3px double var(--quiet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

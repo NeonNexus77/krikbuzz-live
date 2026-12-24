@@ -12,13 +12,20 @@
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"server/test/**/*.test.js\"",
     "test:live": "node server/test/live/liveTest.js",
     "test:ai": "node --env-file-if-exists=.env server/test/live/aiTest.js",
+    "dev:web": "vite",
+    "build": "vite build",
     "db:setup": "node --env-file-if-exists=.env server/src/db/setup.js"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "bcryptjs": "^3.0.3",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6",
     "ws": "^8.23.4"
   }
 }

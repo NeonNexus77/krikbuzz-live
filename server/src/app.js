@@ -14,6 +14,8 @@ import { healthRouter } from './routes/health.js';
 import { createMatchesRouter } from './routes/matches.js';
 import { createPredictionsRouter } from './routes/predictions.js';
 import { createEngine } from './sim/engine.js';
+import { securityHeaders } from './web/securityHeaders.js';
+import { website } from './web/website.js';
 
 // Builds the app but does not start listening, so tests can use it too.
 // Call recent.start() before serving matches.
@@ -29,6 +31,7 @@ export function createApp({
   askAI = createGemma({ apiKey: config.geminiApiKey }),
   askModel = createAskModel({ apiKey: config.geminiApiKey }),
   askLimiter = createAskLimiter(),
+  webDir, // the built website; the default is dist/
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -37,6 +40,7 @@ export function createApp({
   // added to that header, so a visitor cannot fake their address.
   app.set('trust proxy', config.trustProxy);
 
+  app.use(securityHeaders); // first, so that error answers get them too
   app.use(express.json({ limit: '10kb' }));
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret: config.jwtSecret, loginLimiter }));
@@ -53,6 +57,9 @@ export function createApp({
   );
 
   app.use('/api/matches', createAskRouter({ pool, recent, askModel, askLimiter }));
+
+  // After the API, so that no file can ever take the place of an API answer.
+  app.use(website(webDir));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });

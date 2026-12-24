@@ -54,6 +54,8 @@ export function createMatchesRouter({ pool, jwtSecret, engine, recent }) {
     match.summaries = game.summaries ?? []; // highlights of the innings that have ended
     if (live) {
       match.lastSeq = lastSeq;
+      // Where this game begins in the feed, so a page can ask for just this game.
+      match.firstSeq = balls[0]?.seq ?? lastSeq + 1;
       match.nextOver = nextOver(balls);
     }
     res.json({ match });

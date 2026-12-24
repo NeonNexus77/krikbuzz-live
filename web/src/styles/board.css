@@ -1,0 +1,277 @@
+/* The scoreboard: a painted bottle-green board with numbers hung on hooks. */
+.board {
+  display: block;
+  position: relative;
+  background: var(--board);
+  color: var(--paint);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.board p {
+  margin: 0;
+}
+
+/* The score stays in view while the page scrolls. */
+.board-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-radius: 8px 8px 0 0;
+}
+
+.board-more {
+  border-radius: 0 0 8px 8px;
+  border-top: 1px solid rgb(244 241 228 / 0.25);
+}
+
+.board-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  position: relative;
+}
+
+.board .board-row + .board-row {
+  margin-top: 6px;
+}
+
+.team {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score small {
+  margin-left: 4px;
+  color: var(--paint-quiet);
+}
+
+.slash {
+  font-size: 28px;
+  color: var(--paint-quiet);
+}
+
+.plates {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding-top: 5px;
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.plate {
+  position: relative;
+  width: 0.74em;
+  padding-block: 4px;
+  text-align: center;
+  background: var(--plate);
+  border-radius: 3px;
+}
+
+/* The hook each plate hangs on. */
+.plate::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 7px;
+  border: 1.5px solid var(--paint-quiet);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.plates.big {
+  font-size: 52px;
+}
+
+.figures {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  text-align: right;
+}
+
+.figures dt {
+  font-size: 15px;
+  color: var(--paint-quiet);
+}
+
+.figures dd {
+  margin: 0;
+  font-size: 26px;
+}
+
+.state-line {
+  display: block;
+  position: relative;
+  margin-top: 6px !important;
+  font-size: 19px;
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  color: var(--paint-quiet);
+}
+
+/* A filled red dot when live, an empty ring otherwise, beside the words. */
+.connection::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--amber);
+}
+
+.connection.live::before {
+  background: #e5203c;
+  border-color: var(--paint);
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  animation: flash 1.2s ease-out;
+}
+
+.flash.wicket {
+  background: var(--red);
+}
+
+.flash.six {
+  background: #7a5c00;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.crease {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.crease li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crease small {
+  color: var(--paint-quiet);
+}
+
+.crease .bowler {
+  margin-top: 4px;
+  border-top: 1px solid rgb(244 241 228 / 0.25);
+  padding-top: 4px;
+}
+
+.this-over {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.this-over > span {
+  white-space: nowrap;
+}
+
+.this-over ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding-inline: 4px;
+  border-radius: 16px;
+  border: 1.5px solid currentColor;
+  font: 700 17px 'Barlow Condensed', sans-serif;
+}
+
+.chip.wicket {
+  background: var(--red);
+  border-color: #fff;
+  color: #fff;
+}
+
+.chip.boundary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #10241c;
+}
+
+.chip.extra {
+  border-style: dashed;
+}
+
+.chip.empty {
+  border-color: rgb(244 241 228 / 0.35);
+}
+
+.this-over .chip:not(.empty) {
+  animation: pop 0.3s ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+}
+
+/* Narrow phones: smaller chips, so that an over stays on one line. */
+@media (max-width: 360px) {
+  .this-over,
+  .this-over ol {
+    gap: 3px;
+  }
+
+  .this-over .chip {
+    min-width: 28px;
+    height: 28px;
+  }
+}
+
+/* On a short screen a pinned board would leave too little room below it. */
+@media (max-height: 600px) {
+  .board-top {
+    position: relative;
+  }
+}
