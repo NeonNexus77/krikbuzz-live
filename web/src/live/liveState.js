@@ -12,6 +12,7 @@ export function startState(match) {
     round: match.round,
     teams: match.teams,
     lastSeq: match.firstSeq - 1, // ask for this game from its first ball
+    expectSeq: match.lastSeq, // the newest ball there was at that moment
     balls: [], // the current game only
     summaries: match.summaries,
     chat: [],
@@ -21,6 +22,12 @@ export function startState(match) {
     settledVersion: 0, // goes up when an over has been scored
     gap: false, // true when a ball was skipped: reconnect from lastSeq
   };
+}
+
+// Has the replay caught up? Until then the balls would show an earlier score.
+// A game with no ball yet is complete at once.
+export function isComplete(state) {
+  return state.lastSeq >= state.expectSeq;
 }
 
 // Applies a burst of messages and returns the new state, so that React is told

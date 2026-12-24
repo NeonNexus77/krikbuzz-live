@@ -79,10 +79,14 @@ export default function PredictTab({ state, auth, refreshKey, connected }) {
   return (
     <>
       <h2 className="hidden">Predict</h2>
-      <LockedOver state={state} locked={locked} mine={pickFor(locked)} />
-
       {next ? (
         <section className="panel open-over">
+          {/* One line so that nobody takes this card for the running over. */}
+          {locked?.running && (
+            <p className="now">
+              <LockIcon /> Over {locked.over} is being bowled now: locked.
+            </p>
+          )}
           <h3>Predict {overName(next)}</h3>
           <p className={hurry ? 'lock urgent' : 'lock'}>
             {hurry && <b>Hurry. </b>}
@@ -100,7 +104,7 @@ export default function PredictTab({ state, auth, refreshKey, connected }) {
                 onClick={() => choose(bucket)}
               >
                 {bucket}
-                <small>{chosen?.bucket === bucket ? 'Your pick' : `runs in over ${next.over}`}</small>
+                <small>{chosen?.bucket === bucket ? 'Your pick' : 'runs'}</small>
               </button>
             ))}
           </div>
@@ -115,8 +119,9 @@ export default function PredictTab({ state, auth, refreshKey, connected }) {
         </p>
       )}
       <p role="status" className="message" tabIndex="-1" ref={statusLine}>
-        {status}
+        {keepRanges(status)}
       </p>
+      <LockedOver state={state} locked={locked} mine={pickFor(locked)} />
       <p className="quiet">
         Right range: {CORRECT_POINTS} points. The range next to it:{' '}
         {pointsFor(BUCKETS[0], BUCKETS[1])} points. Otherwise 0.
@@ -168,7 +173,7 @@ function useJustSwitched(over) {
 
 // Everything about the over that can no longer be picked, in one place.
 function LockedOver({ state, locked, mine }) {
-  if (!locked) return <p className="notice">No over is being bowled yet.</p>;
+  if (!locked) return null; // before the first ball there is nothing locked
 
   const { picks, round } = state;
   const totals =
@@ -187,17 +192,18 @@ function LockedOver({ state, locked, mine }) {
             <LockIcon /> Locked
           </span>{' '}
           {Name} is being bowled now ({matchScorecard(state.balls).innings.at(-1).overs} on the
-          scoreboard). Picks for it are locked.
+          scoreboard).
         </p>
       ) : (
         <p>
           {betweenInnings && <b>Innings break. </b>}
-          {Name} has finished: {locked.runs} {locked.runs === 1 ? 'run' : 'runs'} ({locked.bucket}).
+          {Name} has finished: {locked.runs} {locked.runs === 1 ? 'run' : 'runs'}{' '}
+          {keepRanges(`(${locked.bucket}).`)}
         </p>
       )}
       {mine && (
         <p>
-          <b>Your pick: {mine.bucket}</b>
+          <b>Your pick: {keepRanges(mine.bucket)}</b>
           {mine.status === 'scored' && ` (${mine.points} points)`}
         </p>
       )}
@@ -207,7 +213,7 @@ function LockedOver({ state, locked, mine }) {
           <ul className="totals">
             {BUCKETS.map((bucket) => (
               <li key={bucket}>
-                <span>{bucket} runs</span>
+                <span className="nowrap">{bucket} runs</span>
                 <b>
                   {totals[bucket]} {totals[bucket] === 1 ? 'fan' : 'fans'}
                 </b>
@@ -217,6 +223,19 @@ function LockedOver({ state, locked, mine }) {
         </>
       )}
     </section>
+  );
+}
+
+// "0-5" must not be broken at its hyphen when a line wraps.
+function keepRanges(text) {
+  return text.split(/(\(?\d+-\d+\)?\.?)/).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   );
 }
 

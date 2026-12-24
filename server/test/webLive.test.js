@@ -6,6 +6,7 @@ import {
   announcement,
   applyMessages,
   catchUpWith,
+  isComplete,
   reconnectDelay,
   socketAddress,
   startState,
@@ -17,7 +18,14 @@ import { scriptBalls } from './scripted.js';
 // The pure logic of the website. None of this needs a database or a browser.
 
 const TEAMS = ['Neon Otters', 'Copper Comets'];
-const match = (changes) => ({ round: 4, teams: TEAMS, firstSeq: 101, summaries: [], ...changes });
+const match = (changes) => ({
+  round: 4,
+  teams: TEAMS,
+  firstSeq: 101,
+  lastSeq: 100,
+  summaries: [],
+  ...changes,
+});
 
 // Messages as the server sends them, numbered from "seq".
 const balls = (overs, { seq = 101, round = 4, innings = 1 } = {}) =>
@@ -33,6 +41,21 @@ const seqs = (state) => state.balls.map((ball) => ball.seq);
 describe('the live feed in the browser', () => {
   it('asks for the current game from just before its first ball', () => {
     assert.equal(startState(match()).lastSeq, 100);
+  });
+
+  it('is not ready to show until the replay has reached the newest ball', () => {
+    let state = startState(match({ lastSeq: 103 }));
+    assert.equal(isComplete(state), false);
+    state = applyMessages(state, balls([[1, 2]]));
+    assert.equal(isComplete(state), false);
+    state = applyMessages(state, balls([[4]], { seq: 103 }));
+    assert.equal(isComplete(state), true);
+    state = applyMessages(state, balls([[6]], { seq: 104 })); // newer ones too
+    assert.equal(isComplete(state), true);
+  });
+
+  it('shows a game with no ball yet at once', () => {
+    assert.equal(isComplete(startState(match())), true); // lastSeq is firstSeq - 1
   });
 
   it('takes a burst in order and returns one new state', () => {
@@ -123,10 +146,10 @@ describe('over and prediction details', () => {
   const overs = (count, last) => [...Array.from({ length: count }, () => [1]), last];
 
   it('opens the over after the one being bowled, and says when it locks', () => {
-    assert.equal(open([]).text, 'Pick before over 1 starts. Locks with the first ball.');
+    assert.equal(open([]).text, 'Locks with the first ball');
     const running = open([[1]]);
     assert.deepEqual([running.over, running.urgent], [2, false]);
-    assert.equal(running.text, 'Pick before over 2 starts. Locks in 5 balls.');
+    assert.equal(running.text, 'Locks in 5 balls');
     assert.deepEqual(lockedOver(balls([[4, 1]])), {
       innings: 1, over: 1, running: true, runs: 5, bucket: '0-5',
     });
@@ -136,24 +159,24 @@ describe('over and prediction details', () => {
   it('makes the last two balls urgent', () => {
     assert.equal(open([[1, 1, 1]]).urgent, false);
     assert.equal(open([[1, 1, 1, 1]]).urgent, true);
-    assert.equal(open([['wd', 1, 1, 1, 1, 1]]).text, 'Pick before over 2 starts. Locks in 1 ball.');
+    assert.equal(open([['wd', 1, 1, 1, 1, 1]]).text, 'Locks in 1 ball');
     const ended = open([dots]);
     assert.deepEqual([ended.over, ended.urgent], [2, true]);
-    assert.equal(ended.text, 'Pick before over 2 starts. Locks with the next ball.');
+    assert.equal(ended.text, 'Locks with the next ball');
     assert.equal(lockedOver(balls([dots])).running, false);
   });
 
   it('names the chase, and offers nothing after its last over has begun', () => {
     const lastOfFirst = open(overs(19, [1]));
     assert.deepEqual([lastOfFirst.innings, lastOfFirst.over], [2, 1]);
-    assert.equal(lastOfFirst.text, 'Pick before over 1 of the chase starts. Locks when the chase starts.');
+    assert.equal(lastOfFirst.text, 'Locks when the chase starts');
     assert.equal(
       open(overs(19, dots)).text, // the innings break
-      'Pick before over 1 of the chase starts. Locks with the first ball of the chase.',
+      'Locks with its first ball',
     );
     const first = balls(overs(19, dots));
     const chase = (list) => [...first, ...balls(list, { innings: 2, seq: 126 })];
-    assert.equal(openOver(chase([[1]])).text, 'Pick before over 2 of the chase starts. Locks in 5 balls.');
+    assert.equal(openOver(chase([[1]])).text, 'Locks in 5 balls');
     assert.equal(openOver(chase(overs(19, [1]))), null);
   });
 

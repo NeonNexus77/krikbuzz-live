@@ -202,7 +202,7 @@ main.with-tabs {
 }
 
 .bucket {
-  min-height: 72px;
+  min-height: 64px;
   padding-inline: 2px;
   border: 2px solid var(--green);
   font: 700 30px/1.1 'Barlow Condensed', sans-serif;
@@ -256,7 +256,27 @@ main.with-tabs {
 }
 
 .open-over {
+  margin-top: 4px;
+  padding-block: 8px;
   border: 2px solid var(--green);
+}
+
+.open-over h3 {
+  margin: 4px 0 0;
+}
+
+.open-over .now {
+  margin: 0;
+  font-size: 14px;
+  color: var(--quiet);
+}
+
+.now svg {
+  vertical-align: -2px;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .locked-word {

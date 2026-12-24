@@ -62,16 +62,16 @@ export function openOver(balls) {
   const next = nextOver(balls);
   if (!next) return null;
   const locked = lockedOver(balls);
-  const start = `Pick before ${overName(next)} starts.`;
-  const open = (when, urgent = false) => ({ ...next, text: `${start} ${when}`, urgent });
+  // The heading names the over, so these lines can be short.
+  const open = (text, urgent = false) => ({ ...next, text, urgent });
 
-  if (!locked) return open('Locks with the first ball.');
+  if (!locked) return open('Locks with the first ball');
   if (next.innings !== locked.innings) {
-    return open(locked.running ? 'Locks when the chase starts.' : 'Locks with the first ball of the chase.');
+    return open(locked.running ? 'Locks when the chase starts' : 'Locks with its first ball');
   }
-  if (!locked.running) return open('Locks with the next ball.', true);
+  if (!locked.running) return open('Locks with the next ball', true);
   const left = BALLS_PER_OVER - thisOver(balls).filter((b) => b.legal).length;
-  return open(`Locks in ${left} ${left === 1 ? 'ball' : 'balls'}.`, left <= 2);
+  return open(`Locks in ${left} ${left === 1 ? 'ball' : 'balls'}`, left <= 2);
 }
 
 // May a pick for "target", tapped earlier, still be sent? The server is asked

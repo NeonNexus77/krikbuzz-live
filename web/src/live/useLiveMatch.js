@@ -4,6 +4,7 @@ import {
   announcement,
   applyMessages,
   catchUpWith,
+  isComplete,
   reconnectDelay,
   socketAddress,
   startState,
@@ -25,6 +26,8 @@ export function useLiveMatch() {
     let stopped = false;
     let attempt = 0;
     let opened = 0; // how many connections have worked
+    let shown = false; // has a complete game been on screen?
+    let failures = 0; // connections lost before that
     let lastHeard = Date.now();
     let queue = [];
     let flushTimer = null;
@@ -32,7 +35,20 @@ export function useLiveMatch() {
     let silenceTimer = null;
 
     const show = (changes) => !stopped && setView((old) => ({ ...old, ...changes }));
-    const waitingStatus = () => (navigator.onLine ? 'reconnecting' : 'offline');
+    // Before the first score there is nothing to keep on screen, so after two
+    // failures say so, with a button. We keep trying by ourselves as well.
+    const waitingStatus = () => {
+      if (!shown && (failures >= 2 || !navigator.onLine)) return 'error';
+      return navigator.onLine ? 'reconnecting' : 'offline';
+    };
+
+    // While a replay is arriving, the screen keeps what it had: the loading
+    // view at first, the last score after a long absence.
+    function showState(changes) {
+      if (!isComplete(state)) return;
+      shown = true;
+      show({ state, ...changes });
+    }
 
     function flush() {
       flushTimer = null;
@@ -40,8 +56,9 @@ export function useLiveMatch() {
       const before = state;
       state = applyMessages(state, queue);
       queue = [];
-      const news = announcement(before, state);
-      show(news ? { state, news } : { state });
+      // Nothing is news while the page is still loading.
+      const news = shown && announcement(before, state);
+      showState(news ? { news } : {});
       if (state.gap) reconnect(0); // ask again from the last good ball
     }
 
@@ -58,6 +75,7 @@ export function useLiveMatch() {
 
     function reconnect(delay = reconnectDelay(attempt++)) {
       drop();
+      if (!shown) failures += 1;
       show({ status: waitingStatus() });
       retryTimer = setTimeout(connect, delay);
     }
@@ -77,7 +95,7 @@ export function useLiveMatch() {
           const jump = Date.now() - lastHeard > LONG_AWAY_MS || state.gap;
           flush();
           if (jump || match.round === state.round) state = catchUpWith(state, match);
-          show({ state });
+          showState();
         } catch {
           // handled by the socket below
         }
@@ -110,7 +128,7 @@ export function useLiveMatch() {
     }
     const wentOffline = () => {
       drop();
-      show({ status: 'offline' });
+      show({ status: shown ? 'offline' : 'error' });
     };
     const becameVisible = () => document.visibilityState === 'visible' && hurry();
     addEventListener('online', hurry);
@@ -122,7 +140,7 @@ export function useLiveMatch() {
       .then(({ match }) => {
         if (stopped) return;
         state = startState(match);
-        show({ state, status: 'reconnecting' });
+        showState({ status: 'reconnecting' });
         connect();
       })
       .catch(() => show({ status: 'error' }));
