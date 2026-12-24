@@ -59,7 +59,9 @@ describe('match loop', () => {
     await until(() => server.balls.length >= 2);
     const log = mock.method(console, 'error', () => {});
     const killed = await pool.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'`,
+      // Only in the test database: a local server has a lock of its own.
+      `SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory'
+       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
     );
     assert.equal(killed.rowCount, 1);
     const count = server.balls.length;

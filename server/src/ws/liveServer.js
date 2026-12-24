@@ -3,6 +3,7 @@ import { finishedRound, parseSince } from '../domain/requestValues.js';
 import { scoreMessage } from '../live/scoreMessage.js';
 import { MATCH_ID } from '../sim/engine.js';
 import { replayDemo, replayFinished } from './replay.js';
+import { createReplayQueue } from './replayQueue.js';
 import { ballText, send } from './send.js';
 
 const RESTARTING = 1012; // close code that tells clients to reconnect
@@ -15,6 +16,7 @@ export function createLiveServer({
   maxBuffered = 1024 * 1024,
   pingMs = 15_000,
   pageSize = 300,
+  pageTimeoutMs = 10_000,
 }) {
   const wss = new WebSocketServer({
     noServer: true,
@@ -23,7 +25,8 @@ export function createLiveServer({
     closeTimeout: 1000, // do not wait long for a client to answer our close
   });
   const liveClients = new Set(); // demo clients that have finished their replay
-  const options = { pool, recent, pageSize, maxBuffered };
+  const withSlot = createReplayQueue(); // shared by every database replay
+  const options = { pool, recent, pageSize, maxBuffered, pageTimeoutMs, withSlot };
   let waiting = 0; // connections being checked, they count towards the limit
   let closing = false;
   let score = { seq: -1, text: null };

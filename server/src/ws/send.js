@@ -21,6 +21,17 @@ export function send(ws, text, maxBuffered, done) {
 }
 
 // Resolves when the message has left our memory, or the connection has closed.
-export function sendAndWait(ws, text, maxBuffered) {
-  return new Promise((resolve) => send(ws, text, maxBuffered, resolve));
+// A client that does not take it in time is cut off, so that it cannot keep a
+// replay slot for ever.
+export function sendAndWait(ws, text, maxBuffered, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      ws.terminate();
+      resolve();
+    }, timeoutMs);
+    send(ws, text, maxBuffered, () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
