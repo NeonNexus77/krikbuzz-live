@@ -7,7 +7,7 @@ import LiveTab from '../tabs/LiveTab.jsx';
 import PredictTab from '../tabs/PredictTab.jsx';
 import Tabs from '../tabs/Tabs.jsx';
 
-export default function LiveMatchScreen({ live, auth, tab, ask }) {
+export default function LiveMatchScreen({ live, auth, tab, ask, chat }) {
   const { state, status, reconnects, news } = live;
 
   return (
@@ -24,8 +24,15 @@ export default function LiveMatchScreen({ live, auth, tab, ask }) {
           <Tabs current={tab} />
           <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'live' && <LiveTab state={state} auth={auth} />}
-            {tab === 'predict' && <PredictTab state={state} auth={auth} refreshKey={reconnects} />}
-            {tab === 'chat' && <ChatTab live={state.chat} auth={auth} refreshKey={reconnects} />}
+            {tab === 'predict' && (
+              <PredictTab
+                state={state}
+                auth={auth}
+                refreshKey={reconnects}
+                connected={status === 'live'}
+              />
+            )}
+            {tab === 'chat' && <ChatTab live={state.chat} auth={auth} refreshKey={reconnects} chat={chat} />}
             {tab === 'ask' && <AskTab {...ask} />}
             {tab === 'leaderboard' && (
               <LeaderboardTab auth={auth} boardVersion={state.boardVersion} refreshKey={reconnects} />

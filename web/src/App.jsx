@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import LoginDialog from './auth/LoginDialog.jsx';
 import { useAuth } from './auth/useAuth.js';
+import { useChatOutbox } from './chat/useChatOutbox.js';
 import { useLiveMatch } from './live/useLiveMatch.js';
 import FinishedMatchScreen from './screens/FinishedMatchScreen.jsx';
 import LiveMatchScreen from './screens/LiveMatchScreen.jsx';
@@ -13,6 +14,7 @@ export default function App() {
   const route = useHashRoute();
   const auth = useAuth();
   const [answers, setAnswers] = useSessionList('krikbuzz-answers'); // Ask answers
+  const chat = useChatOutbox(); // here, so a change of screen loses no text
   const main = useRef(null);
   const screen = route.screen + (route.id ?? '');
   const shown = useRef(screen);
@@ -54,7 +56,7 @@ export default function App() {
         {route.screen === 'finished' && <FinishedMatchScreen key={route.id} id={route.id} />}
         {route.screen === 'missing' && <NotFound />}
         {(route.screen === 'matches' || route.screen === 'live') && (
-          <Current route={route} auth={auth} ask={{ answers, setAnswers }} />
+          <Current route={route} auth={auth} ask={{ answers, setAnswers }} chat={chat} />
         )}
       </main>
       <LoginDialog auth={auth} />
@@ -63,10 +65,10 @@ export default function App() {
 }
 
 // The two screens that follow the live match share one connection.
-function Current({ route, auth, ask }) {
+function Current({ route, auth, ask, chat }) {
   const live = useLiveMatch();
   return route.screen === 'live' ? (
-    <LiveMatchScreen live={live} auth={auth} tab={route.tab} ask={ask} />
+    <LiveMatchScreen live={live} auth={auth} tab={route.tab} ask={ask} chat={chat} />
   ) : (
     <MatchesScreen live={live} />
   );

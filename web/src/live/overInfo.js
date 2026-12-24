@@ -1,5 +1,5 @@
 import { applyBall, startInnings } from '../../../server/src/domain/inningsState.js';
-import { nextOver } from '../../../server/src/domain/predictions.js';
+import { bucketOf, nextOver, overJustEnded } from '../../../server/src/domain/predictions.js';
 import { BALLS_PER_OVER } from '../../../server/src/domain/rules.js';
 import { findTeam } from '../../../server/src/domain/teams.js';
 
@@ -42,26 +42,61 @@ export function atCrease(balls) {
   return { striker: state.striker, nonStriker: state.nonStriker, bowler: last.bowler };
 }
 
-// What the fan is told about when picks for the next over close.
-export function lockInfo(balls) {
-  const next = nextOver(balls);
-  if (!next) return null;
-  const last = balls.at(-1);
-  if (!last) return { ...next, text: 'Locks with the first ball' };
-  if (next.innings !== last.innings) return { ...next, text: 'Locks when the chase starts' };
-
-  const left = BALLS_PER_OVER - thisOver(balls).filter((b) => b.legal).length;
-  const text = left === 0 ? 'Locks with the next ball' : `Locks in ${left} ${left === 1 ? 'ball' : 'balls'}`;
-  return { ...next, left, text };
+// "over 4", or "over 4 of the chase" in the second innings.
+export function overName({ innings, over }) {
+  return innings === 2 ? `over ${over} of the chase` : `over ${over}`;
 }
 
-// Has this over of this game had its first ball?
-export function hasStarted({ round, balls }, over) {
-  if (round !== over.round) return true; // a new game has begun since
+// The over the page can only show, never take picks for: the one being bowled,
+// or between overs the one just finished. Null before the first ball.
+export function lockedOver(balls) {
   const last = balls.at(-1);
-  if (!last) return false;
-  if (last.innings !== over.innings) return last.innings > over.innings;
-  return last.over >= over.over;
+  if (!last) return null;
+  const runs = thisOver(balls).reduce((sum, b) => sum + b.runs, 0);
+  const { innings, over } = last;
+  return { innings, over, running: !overJustEnded(balls), runs, bucket: bucketOf(runs) };
+}
+
+// The over that is open for picks, and when it closes. Null if none is left.
+export function openOver(balls) {
+  const next = nextOver(balls);
+  if (!next) return null;
+  const locked = lockedOver(balls);
+  const start = `Pick before ${overName(next)} starts.`;
+  const open = (when, urgent = false) => ({ ...next, text: `${start} ${when}`, urgent });
+
+  if (!locked) return open('Locks with the first ball.');
+  if (next.innings !== locked.innings) {
+    return open(locked.running ? 'Locks when the chase starts.' : 'Locks with the first ball of the chase.');
+  }
+  if (!locked.running) return open('Locks with the next ball.', true);
+  const left = BALLS_PER_OVER - thisOver(balls).filter((b) => b.legal).length;
+  return open(`Locks in ${left} ${left === 1 ? 'ball' : 'balls'}.`, left <= 2);
+}
+
+// May a pick for "target", tapped earlier, still be sent? The server is asked
+// for an innings and an over only, so a pick held up by the login box must not
+// land in a new game that has started since.
+export function stillOpen({ round, balls }, target) {
+  if (round !== target.round || !nextOver(balls)) return false;
+  const last = balls.at(-1);
+  if (!last) return true;
+  if (last.innings !== target.innings) return last.innings < target.innings;
+  return last.over < target.over;
+}
+
+// The last word of a row in the list of recent picks: where that over stands.
+// "balls" are those of the pick's own game.
+export function pickState(pick, balls) {
+  if (pick.status === 'void') return 'Not bowled';
+  if (pick.status === 'scored') return `${pick.points} pts`;
+
+  const same = (o) => o && o.innings === pick.innings && o.over === pick.over;
+  const locked = lockedOver(balls);
+  if (same(locked) && locked.running) return 'Live';
+  if (same(nextOver(balls))) return 'Next';
+  const bowled = balls.some((b) => b.innings === pick.innings && b.over === pick.over);
+  return bowled ? 'Waiting' : 'Later'; // the points are on their way, or a far over
 }
 
 // The ball-by-ball feed, newest first, with a line after each finished over.

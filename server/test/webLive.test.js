@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { findTeam } from '../src/domain/teams.js';
-import { mergeChat } from '../../web/src/chat/mergeChat.js';
+import { chatView, mergeChat } from '../../web/src/chat/mergeChat.js';
 import {
   announcement,
   applyMessages,
@@ -10,7 +10,7 @@ import {
   socketAddress,
   startState,
 } from '../../web/src/live/liveState.js';
-import { atCrease, chip, feedItems, hasStarted, lockInfo } from '../../web/src/live/overInfo.js';
+import { atCrease, chip, feedItems, lockedOver, openOver, pickState, stillOpen } from '../../web/src/live/overInfo.js';
 import { parseRoute } from '../../web/src/useHashRoute.js';
 import { scriptBalls } from './scripted.js';
 
@@ -118,24 +118,72 @@ describe('the live feed in the browser', () => {
 });
 
 describe('over and prediction details', () => {
-  it('counts the balls until picks lock', () => {
-    assert.equal(lockInfo([]).text, 'Locks with the first ball');
-    assert.equal(lockInfo(balls([[1]])).text, 'Locks in 5 balls');
-    assert.equal(lockInfo(balls([['wd', 1, 1, 1, 1, 1]])).text, 'Locks in 1 ball');
-    const ended = lockInfo(balls([[0, 0, 0, 0, 0, 0]]));
-    assert.deepEqual([ended.over, ended.text], [2, 'Locks with the next ball']);
-    const lastOver = lockInfo(balls(Array.from({ length: 20 }, () => [1])));
-    assert.deepEqual([lastOver.innings, lastOver.text], [2, 'Locks when the chase starts']);
+  const open = (overs, innings) => openOver(balls(overs, { innings }));
+  const dots = [0, 0, 0, 0, 0, 0];
+  const overs = (count, last) => [...Array.from({ length: count }, () => [1]), last];
+
+  it('opens the over after the one being bowled, and says when it locks', () => {
+    assert.equal(open([]).text, 'Pick before over 1 starts. Locks with the first ball.');
+    const running = open([[1]]);
+    assert.deepEqual([running.over, running.urgent], [2, false]);
+    assert.equal(running.text, 'Pick before over 2 starts. Locks in 5 balls.');
+    assert.deepEqual(lockedOver(balls([[4, 1]])), {
+      innings: 1, over: 1, running: true, runs: 5, bucket: '0-5',
+    });
+    assert.equal(lockedOver([]), null);
   });
 
-  it('knows when an over has started', () => {
-    const state = { round: 4, balls: balls([[0, 0, 0, 0, 0, 0]]) };
-    const over = (changes) => ({ round: 4, innings: 1, over: 2, ...changes });
-    assert.equal(hasStarted(state, over()), false);
-    assert.equal(hasStarted({ round: 4, balls: balls([[0], [1]]) }, over()), true);
-    assert.equal(hasStarted(state, over({ innings: 2, over: 1 })), false);
-    assert.equal(hasStarted(state, over({ round: 3 })), true); // from an old game
-    assert.equal(hasStarted({ round: 4, balls: [] }, over({ over: 1 })), false);
+  it('makes the last two balls urgent', () => {
+    assert.equal(open([[1, 1, 1]]).urgent, false);
+    assert.equal(open([[1, 1, 1, 1]]).urgent, true);
+    assert.equal(open([['wd', 1, 1, 1, 1, 1]]).text, 'Pick before over 2 starts. Locks in 1 ball.');
+    const ended = open([dots]);
+    assert.deepEqual([ended.over, ended.urgent], [2, true]);
+    assert.equal(ended.text, 'Pick before over 2 starts. Locks with the next ball.');
+    assert.equal(lockedOver(balls([dots])).running, false);
+  });
+
+  it('names the chase, and offers nothing after its last over has begun', () => {
+    const lastOfFirst = open(overs(19, [1]));
+    assert.deepEqual([lastOfFirst.innings, lastOfFirst.over], [2, 1]);
+    assert.equal(lastOfFirst.text, 'Pick before over 1 of the chase starts. Locks when the chase starts.');
+    assert.equal(
+      open(overs(19, dots)).text, // the innings break
+      'Pick before over 1 of the chase starts. Locks with the first ball of the chase.',
+    );
+    const first = balls(overs(19, dots));
+    const chase = (list) => [...first, ...balls(list, { innings: 2, seq: 126 })];
+    assert.equal(openOver(chase([[1]])).text, 'Pick before over 2 of the chase starts. Locks in 5 balls.');
+    assert.equal(openOver(chase(overs(19, [1]))), null);
+  });
+
+  it('never lets a pick move to a different over than the one that was tapped', () => {
+    const state = (list, round = 4) => ({ round, balls: balls(list) });
+    const target = { round: 4, innings: 1, over: 2 };
+    assert.equal(stillOpen(state([[1]]), target), true);
+    assert.equal(stillOpen(state([dots]), target), true);
+    assert.equal(stillOpen(state([dots, [1]]), target), false); // it has started
+    assert.equal(stillOpen(state([], 5), target), false); // a new game has begun
+    assert.equal(stillOpen(state([], 4), { round: 4, innings: 1, over: 1 }), true);
+    const chaseTarget = { round: 4, innings: 2, over: 18 };
+    assert.equal(stillOpen(state([[1]]), chaseTarget), true);
+    // The chase was won early: the game is over, so the pick is dropped.
+    const firstInnings = balls([dots, ['W', 'W', 'W', 'W', 'W', 'W'], ['W', 'W', 'W', 'W']]);
+    const chaseWon = [...firstInnings, ...balls([[6]], { innings: 2, seq: 117 })];
+    assert.equal(stillOpen({ round: 4, balls: chaseWon }, chaseTarget), false);
+  });
+
+  it('says in a word where each picked over stands', () => {
+    const played = balls([dots, [4, 4]]);
+    const state = (over, changes) =>
+      pickState({ innings: 1, over, bucket: '6-10', status: 'open', ...changes }, played);
+    assert.equal(state(3), 'Next');
+    assert.equal(state(2), 'Live');
+    assert.equal(state(1, { status: 'scored', points: 10 }), '10 pts');
+    assert.equal(state(1, { status: 'scored', points: 0 }), '0 pts');
+    assert.equal(state(1), 'Waiting');
+    assert.equal(state(5), 'Later');
+    assert.equal(state(20, { status: 'void' }), 'Not bowled');
   });
 
   it('writes extras and wickets on the chips in letters', () => {
@@ -163,6 +211,45 @@ describe('chat merging and addresses', () => {
     const m = (id) => ({ id, text: String(id) });
     const merged = mergeChat([m(1), m(3)], [m(4), m(3)], [m(2)]);
     assert.deepEqual(merged.map((x) => x.id), [1, 2, 3, 4]);
+  });
+
+  const saved = (id, text, userId = 7) => ({ id, text, userId });
+  const entry = (key, text, changes) => ({ key, text, userId: 7, after: 10, ...changes });
+  const view = (changes) =>
+    chatView({ history: [], live: [], sent: [], outbox: [], failed: [], ...changes });
+  const waiting = (changes) => view(changes).waiting.map((e) => e.key);
+
+  it('lists messages on their way after the saved ones, in the order typed', () => {
+    const shown = view({ history: [saved(9, 'old')], outbox: [entry(1, 'one'), entry(2, 'two')] });
+    assert.deepEqual(shown.messages.map((m) => m.text), ['old']);
+    assert.deepEqual(shown.waiting.map((e) => e.text), ['one', 'two']);
+  });
+
+  it('never shows a message twice when the socket is faster than the answer', () => {
+    const outbox = [entry(1, 'go'), entry(2, 'go')];
+    assert.deepEqual(waiting({ outbox, live: [saved(11, 'go')] }), [2]);
+    assert.deepEqual(waiting({ outbox, live: [saved(11, 'go'), saved(12, 'go')] }), []);
+    // The first is answered: its message must not also hide the second.
+    const answered = { outbox: [outbox[1]], sent: [saved(11, 'go')], live: [saved(11, 'go')] };
+    assert.deepEqual(waiting(answered), [2]);
+  });
+
+  it('does not take an older or a stranger\'s message for ours', () => {
+    const outbox = [entry(1, 'six!')];
+    assert.deepEqual(waiting({ outbox, history: [saved(10, 'six!')] }), [1]);
+    assert.deepEqual(waiting({ outbox, live: [saved(11, 'six!', 8)] }), [1]);
+    // Sent before the history had loaded: only the socket counts.
+    const early = [entry(1, 'six!', { after: null })];
+    assert.deepEqual(waiting({ outbox: early, history: [saved(3, 'six!')] }), [1]);
+    assert.deepEqual(waiting({ outbox: early, live: [saved(11, 'six!')] }), []);
+  });
+
+  it('drops "could not confirm" once the message turns up, but keeps a refusal', () => {
+    const failed = [entry(1, 'a', { unsure: true }), entry(2, 'b', { unsure: false })];
+    const shown = view({ failed, live: [saved(11, 'a'), saved(12, 'b')] });
+    assert.deepEqual(shown.failed.map((e) => e.key), [2]);
+    assert.deepEqual(shown.arrived.map((e) => e.key), [1]);
+    assert.deepEqual(view({ failed }).failed.map((e) => e.key), [1, 2]);
   });
 
   it('reads the hash address', () => {

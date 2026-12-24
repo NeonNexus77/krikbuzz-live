@@ -46,7 +46,7 @@ export function useAuth() {
       keep(next);
       setNotice('');
       setDialog(null);
-      dialog?.then?.(next.token);
+      dialog?.then?.(next.token, next.user);
     },
     logout() {
       keep(null);

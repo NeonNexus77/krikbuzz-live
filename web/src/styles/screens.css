@@ -223,6 +223,66 @@ main.with-tabs {
   font-weight: 600;
 }
 
+/* The last two balls: a thick frame and the word "Hurry", not only a colour. */
+.lock.urgent {
+  padding: 6px 8px;
+  border: 3px solid var(--text);
+  border-radius: 6px;
+  background: var(--amber);
+  color: #10241c;
+  font-weight: 700;
+}
+
+.bucket[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The over that is locked looks closed: dashed edge, no buttons. */
+.locked-over {
+  border-style: dashed;
+  border-color: var(--quiet);
+  background: transparent;
+}
+
+.locked-over p,
+.open-over p {
+  margin-block: 4px;
+}
+
+.locked-over h3 {
+  margin: 8px 0 2px;
+  font-size: 14px;
+}
+
+.open-over {
+  border: 2px solid var(--green);
+}
+
+.locked-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.totals {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.totals b {
+  display: block;
+}
+
 /* Chat */
 .chat {
   position: relative;
@@ -266,6 +326,33 @@ main.with-tabs {
 
 .chat-box b {
   font-size: 13px;
+}
+
+/* On its way: a dashed edge, and the word "Sending…". */
+.chat-box li.waiting {
+  border: 1px dashed var(--quiet);
+}
+
+.chat-box li.waiting small {
+  color: var(--quiet);
+  font-style: italic;
+}
+
+.failed q {
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+
+.recent li {
+  display: grid;
+  grid-template-columns: 1fr 2.6em 5.6em;
+  gap: 6px;
+  font-size: 15px; /* so that the longest row fits a 320 px phone */
+  white-space: nowrap;
+}
+
+.recent b {
+  text-align: right;
 }
 
 .newer {
