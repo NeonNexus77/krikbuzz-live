@@ -143,6 +143,7 @@ I planned the app and worked out its design with Claude's help. I decided the fe
 | Planning and design | To compare options, such as hosting and AI models | I chose the final option myself |
 | Writing the code | To build a large project in a few days | 392 automatic tests, and I tried the app on my phone |
 | Testing the live site | To act like 50 fans at once | The results are in the Tests section above |
+| Writing the README and ARCHITECTURE.md | To explain the project in clear, simple English | I read them and asked for simpler words |
 
 **AI inside the app**
 
