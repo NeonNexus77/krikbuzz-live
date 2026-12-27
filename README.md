@@ -138,16 +138,6 @@ The live match has the id `demo`. Finished ones are `demo-1`, `demo-2` and so on
 
 I planned the app and worked out its design with Claude's help. I decided the features, hosting, match format and points, then tested the app and asked for changes. Claude Code wrote the code and ran the tests.
 
-| Date | What Claude Code did | What I decided or found |
-|---|---|---|
-| 23 Dec | Wrote login, the match simulator and live updates | React, Node.js and Postgres, free hosting, 20 overs a side, invented teams |
-| 24 Dec | Wrote predictions, chat, commentary, Ask and the website | Anyone can watch without login, and other fans' picks stay hidden until the over starts |
-| 24 Dec | Made the page clearer | I found it confusing which over a pick was for |
-| 24 Dec | Added voice and offline | The browser heard few player names correctly on my phone, so I chose Gemini for voice |
-| 24 Dec | Researched and built the new look | I chose the night stadium design |
-| 24 Dec | Tested the live site and fixed what broke | I approved separate password checks, after 50 logins delayed the balls, and a new AI model for chat, after abuse got through |
-| 27 Dec | Wrote the drafts of the README and ARCHITECTURE.md | I asked for simpler words and checked that nothing was missing |
-
 **AI inside the app**
 
 | Job | Model |
