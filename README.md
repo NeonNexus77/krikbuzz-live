@@ -138,6 +138,12 @@ The live match has the id `demo`. Finished ones are `demo-1`, `demo-2` and so on
 
 I planned the app and worked out its design with Claude's help. I decided the features, hosting, match format and points, then tested the app and asked for changes. Claude Code wrote the code and ran the tests.
 
+| Where I used AI | Why | How I checked it |
+|---|---|---|
+| Planning and design | To compare options, such as hosting and AI models | I chose the final option myself |
+| Writing the code | To build a large project in a few days | 392 automatic tests, and I tried the app on my phone |
+| Testing the live site | To act like 50 fans at once | The results are in the Tests section above |
+
 **AI inside the app**
 
 | Job | Model |
