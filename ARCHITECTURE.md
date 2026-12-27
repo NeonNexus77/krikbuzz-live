@@ -126,6 +126,18 @@ Code: `server/src/db/schema.sql`
 - There are limits on wrong logins, chat messages (5 in 10 seconds) and questions.
 - Secret keys are in the hosting settings, not in the code.
 
+## Trade-offs
+
+| I chose | Because | The cost |
+|---|---|---|
+| WebSocket | Each ball arrives at once | The app must handle lost connections |
+| Postgres | It has locks, transactions and unique rules | A pick and a ball sometimes wait for each other for a moment |
+| Working out the score from the balls | The score and the feed always agree | More work than saving one number, so recent balls are kept in memory |
+| One server | Simple, and the free plan allows only one | It is the first thing to break with many fans |
+| Free hosting | No cost | A small processor, so many logins at once are slow |
+| Code gives the numbers, not the AI | No invented numbers | Only questions on our list can be answered |
+| Writing commentary before the innings | One AI request instead of about 125 | It works only for a simulated match |
+
 ## What breaks first at 100,000 fans
 
 The one server, because it sends every ball to every fan itself. That would be 40,000 messages a second. It stops accepting fans at 2,000 connections, so that it does not crash.

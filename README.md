@@ -20,6 +20,33 @@ The match is simulated and never stops: 20 overs a side, one ball every 2.5 seco
 
 Watching and asking need no login. Predicting and chatting do.
 
+## Test logins
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `fan@krikbuzz.example` | `Cricket-demo-2026` |
+| Admin | Not public, because an admin can change the live match. Given with the submission | |
+
+You can also sign up with any email, and no mail is sent. The admin sees a "Bowl next ball" button on the live match.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Sign up, log in, fan and admin roles | Done |
+| Live score, scorecard and ball-by-ball feed | Done |
+| Live updates, and missed balls after reconnecting | Done |
+| Predictions, points and leaderboard | Done |
+| Chat with a message limit and AI check | Done |
+| AI commentary for every ball | Done, with a ready-made line if the AI fails |
+| Ask the match | Done |
+| Phone design, loading, empty and error messages | Done |
+| Good to have: 3 highlights after an innings | Done |
+| Bonus: ask by voice | Done |
+| Bonus: last score works offline | Done |
+| Good to have: 2 servers with Redis | Not built. The plan is in [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Bonus: push notifications for wickets | Not built |
+
 ## How it works
 
 ```
@@ -107,8 +134,26 @@ The live match has the id `demo`. Finished ones are `demo-1`, `demo-2` and so on
 - Voice sends the recording to Google and can mishear a name, so the page shows what it heard.
 - Commentary is written before each innings. This works only because the match is simulated.
 
-## Use of AI
+## AI usage log
 
 I planned the app and worked out its design with Claude's help. I decided the features, hosting, match format and points, then tested the app and asked for changes. Claude Code wrote the code and ran the tests.
 
-Inside the app, Google's AI writes commentary, understands questions and checks the chat. Scores, results and points never come from an AI.
+| Date | What Claude Code did | What I decided or found |
+|---|---|---|
+| 23 Dec | Wrote login, the match simulator and live updates | React, Node.js and Postgres, free hosting, 20 overs a side, invented teams |
+| 24 Dec | Wrote predictions, chat, commentary, Ask and the website | Anyone can watch without login, and other fans' picks stay hidden until the over starts |
+| 24 Dec | Made the page clearer | I found it confusing which over a pick was for |
+| 24 Dec | Added voice and offline | The browser heard few player names correctly on my phone, so I chose Gemini for voice |
+| 24 Dec | Researched and built the new look | I chose the night stadium design |
+| 24 Dec | Tested the live site and fixed what broke | I approved separate password checks, after 50 logins delayed the balls, and a new AI model for chat, after abuse got through |
+| 27 Dec | Wrote the drafts of the README and ARCHITECTURE.md | I asked for simpler words and checked that nothing was missing |
+
+**AI inside the app**
+
+| Job | Model |
+|---|---|
+| Commentary and highlights | Gemini 3.5 Flash Lite |
+| Understanding questions, wording answers, hearing voice | Gemini 3.1 Flash Lite |
+| Chat check | Gemini Decision 2, with Gemma 4 as its backup |
+
+Scores, results and points never come from an AI.
